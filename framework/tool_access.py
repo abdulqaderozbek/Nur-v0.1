@@ -1174,14 +1174,27 @@ class ChromeBrowserTool:
     async def inspect_page(self, url: str) -> Dict[str, Any]:
         """
         Inspect a web page's rendered DOM (via Chrome Headless V8) and audit its HTTP security headers.
+        Strictly checks reachability first: if no HTTP response is received, returns reachable=False
+        with empty missing_security_headers so unreachable hosts never produce false header findings.
         """
         parsed = urlparse(url)
         if parsed.scheme not in ("http", "https"):
-            return {"error": "Geçersiz URL şeması (http/https gerekli)."}
+            return {"reachable": False, "error": "Geçersiz URL şeması (http/https gerekli)."}
 
-        stealth = StealthHttpClient(impersonate="chrome131", timeout=18)
+        stealth = StealthHttpClient(impersonate="chrome131", timeout=10)
         http_res = await stealth.get(url)
         await stealth.close()
+
+        status_code = http_res.get("status_code")
+        if status_code is None:
+            return {
+                "url": url,
+                "reachable": False,
+                "status_code": None,
+                "http_error": http_res.get("error") or "Hedef sunucuya HTTP/HTTPS bağlantısı kurulamadı.",
+                "security_headers_present": {},
+                "missing_security_headers": [],
+            }
 
         headers_raw = http_res.get("headers") or {}
         headers_low = {k.lower(): v for k, v in headers_raw.items()}
@@ -1205,7 +1218,7 @@ class ChromeBrowserTool:
         dom_html = http_res.get("body", "")
         engine_used = "curl_cffi (chrome131 TLS)"
 
-        # Real Chrome Headless V8 DOM dump for JS-rendered SPAs
+        # Real Chrome Headless V8 DOM dump for JS-rendered SPAs (only when host is reachable!)
         if self.binary:
             try:
                 proc = await asyncio.create_subprocess_exec(
@@ -1214,14 +1227,14 @@ class ChromeBrowserTool:
                     "--disable-gpu",
                     "--no-first-run",
                     "--no-default-browser-check",
-                    "--virtual-time-budget=3500",
+                    "--virtual-time-budget=3000",
                     "--dump-dom",
                     url,
                     stdout=asyncio.subprocess.PIPE,
                     stderr=asyncio.subprocess.PIPE,
                     creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
                 )
-                stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=15)
+                stdout, _ = await asyncio.wait_for(proc.communicate(), timeout=12)
                 rendered = stdout.decode("utf-8", errors="ignore")
                 if len(rendered) > 120:
                     dom_html = rendered
@@ -1248,7 +1261,6 @@ class ChromeBrowserTool:
         scripts = re.findall(r'<script[^>]*src=[\'"]([^\'"]+)[\'"]', dom_html, re.I)[:15]
         inline_scripts = len(re.findall(r"<script(?![^>]*src=)[^>]*>", dom_html, re.I))
 
-        # Detect frontend / CDN technologies passively
         tech_detected = []
         low_dom = dom_html.lower()
         if "cf-ray" in headers_low or "cloudflare" in str(headers_low.get("server", "")).lower():
@@ -1264,7 +1276,6 @@ class ChromeBrowserTool:
         if "bootstrap" in low_dom:
             tech_detected.append("Bootstrap")
 
-        # Check external scripts missing Subresource Integrity (SRI - CWE-353)
         raw_script_tags = re.findall(r"<script\b[^>]*src=[^>]*>", dom_html, re.I)
         scripts_missing_sri = []
         for stag in raw_script_tags:
@@ -1274,12 +1285,10 @@ class ChromeBrowserTool:
                 if (s_url.startswith("http://") or s_url.startswith("https://") or s_url.startswith("//")) and "integrity=" not in stag.lower():
                     scripts_missing_sri.append(s_url[:110])
 
-        # Check insecure HTTP form actions or mixed content on HTTPS pages
         mixed_http_refs = []
         if parsed.scheme == "https":
             mixed_http_refs = re.findall(r'(?:src|href|action)=[\'"](http://[^\'"]+)[\'"]', dom_html, re.I)[:8]
 
-        # Passive check for exposed client-side API keys / tokens in public HTML/JS
         client_exposures = []
         if re.search(r"AIza[0-9A-Za-z\-_]{35}", dom_html):
             client_exposures.append("Genel HTML içinde Firebase/Google API Anahtarı (AIza...) tespit edildi (Kısıtlama kontrolü önerilir)")
@@ -1288,7 +1297,6 @@ class ChromeBrowserTool:
         if re.search(r"AKIA[0-9A-Z]{16}", dom_html):
             client_exposures.append("KRİTİK: İstemci tarafında AWS Erişim Anahtarı (AKIA...) izi (CWE-798)")
 
-        # Cookie & CORS passive check
         cors_header = headers_low.get("access-control-allow-origin", "")
         set_cookie = headers_low.get("set-cookie", "")
         cookie_issues = []
@@ -1303,8 +1311,9 @@ class ChromeBrowserTool:
 
         return {
             "url": http_res.get("url") or url,
-            "status_code": http_res.get("status_code"),
-            "http_error": http_res.get("error"),
+            "reachable": True,
+            "status_code": status_code,
+            "http_error": None,
             "engine": engine_used,
             "title": title[:200],
             "server_header": headers_low.get("server", "Gizli / Belirtilmemiş"),
@@ -1334,28 +1343,63 @@ class ChromeBrowserTool:
 
     async def full_passive_audit(self, url: str) -> Dict[str, Any]:
         """
-        5-Layer Live Passive Security Posture Audit (Zero offensive payloads):
-        1. Chrome Headless V8 DOM + SRI + Cookie + CORS + Security Headers
-        2. Live SSL/TLS Protocol, Cipher & Certificate Expiry Check
-        3. Standard /robots.txt & /.well-known/security.txt Check
-        4. Live DNS SPF & DMARC Anti-Spoofing Check
+        State-Aware Passive Web Security Posture Audit:
+        - Never reports fake missing HTTP headers / security.txt when target HTTP/HTTPS is unreachable.
+        - Never checks or penalizes DNS SPF/DMARC on raw IP addresses (only domain names have email DNS records).
         """
         import ssl
         import socket as py_sock
 
         parsed = urlparse(url)
         host = parsed.hostname or ""
+        is_ip_literal = False
+        try:
+            ipaddress.ip_address(host)
+            is_ip_literal = True
+        except ValueError:
+            is_ip_literal = False
+
+        # 1. Run Reachability, DOM & Header Inspection (with HTTP fallback if HTTPS port is closed)
+        page_data = await self.inspect_page(url)
+        if not page_data.get("reachable") and parsed.scheme == "https":
+            http_fallback_url = "http://" + url[len("https://"):]
+            fallback_page = await self.inspect_page(http_fallback_url)
+            if fallback_page.get("reachable"):
+                url = http_fallback_url
+                parsed = urlparse(url)
+                page_data = fallback_page
+
         base_origin = f"{parsed.scheme}://{parsed.netloc}"
 
-        # 1. Run V8 DOM & Header Inspection
-        page_data = await self.inspect_page(url)
+        # HARD STATE GUARD: If target did not respond over HTTP or HTTPS, return immediately with ZERO fake header/DMARC findings!
+        if not page_data.get("reachable"):
+            return {
+                "target_url": url,
+                "reachable": False,
+                "is_ip_target": is_ip_literal,
+                "connection_error": page_data.get("http_error") or "Hedef adreste aktif bir HTTP/HTTPS web servisi yanıt vermiyor.",
+                "important_rule": (
+                    "HEDEF WEB SERVİSİNE ULAŞILAMADI (HTTP/HTTPS yanıtı yok). "
+                    "Yanıt vermeyen bir hedef için ASLA 'CSP, HSTS, X-Frame-Options, DMARC veya security.txt eksik' YAZMA! "
+                    "Yalnızca hedefin HTTP/HTTPS üzerinden erişilemez olduğunu ve doğrulanmış ağ/IP bilgilerini açıkla."
+                ),
+                "security_posture_score": None,
+                "tls": {"supported": False, "note": "HTTPS yanıtı yok"},
+                "page": page_data,
+                "dns_security": {
+                    "applicable": not is_ip_literal,
+                    "note": "Ham IP adreslerinde alan adı SPF/DMARC e-posta kaydı bulunmaz." if is_ip_literal else "Hedefe ulaşılamadı.",
+                },
+                "metadata_files": {},
+                "findings": [],
+            }
 
         # 2. SSL/TLS Handshake Inspection (if HTTPS)
         tls_info: Dict[str, Any] = {"supported": parsed.scheme == "https"}
         if parsed.scheme == "https" and host:
             def _probe_tls():
                 ctx = ssl.create_default_context()
-                with py_sock.create_connection((host, parsed.port or 443), timeout=8) as sock:
+                with py_sock.create_connection((host, parsed.port or 443), timeout=7) as sock:
                     with ctx.wrap_socket(sock, server_hostname=host) as ssock:
                         cert = ssock.getpeercert()
                         cipher = ssock.cipher()
@@ -1373,8 +1417,8 @@ class ChromeBrowserTool:
             except Exception as e:
                 tls_info["error"] = str(e)[:160]
 
-        # 3. Passive robots.txt & /.well-known/security.txt check
-        stealth = StealthHttpClient(impersonate="chrome131", timeout=10)
+        # 3. Passive robots.txt & /.well-known/security.txt check (only on reachable web servers)
+        stealth = StealthHttpClient(impersonate="chrome131", timeout=7)
         meta_files = {}
         try:
             r_rob = await stealth.get(f"{base_origin}/robots.txt")
@@ -1392,10 +1436,10 @@ class ChromeBrowserTool:
         finally:
             await stealth.close()
 
-        # 4. Passive DNS SPF & DMARC check (for public domain names)
-        dns_posture = {"spf_present": False, "dmarc_present": False}
-        if host and not re.match(r"^\d+\.\d+\.\d+\.\d+$", host) and host != "localhost":
-            ps = PowerShellTool(timeout=10)
+        # 4. Passive DNS SPF & DMARC check (ONLY for domain names — NEVER for raw IP addresses!)
+        dns_posture: Dict[str, Any] = {"applicable": not is_ip_literal and host != "localhost"}
+        if dns_posture["applicable"] and host:
+            ps = PowerShellTool(timeout=8)
             spf_res = await ps.execute(f"(Resolve-DnsName -Name '{host}' -Type TXT -ErrorAction SilentlyContinue).Strings")
             dmarc_res = await ps.execute(f"(Resolve-DnsName -Name '_dmarc.{host}' -Type TXT -ErrorAction SilentlyContinue).Strings")
             spf_txt = spf_res.get("stdout", "")
@@ -1404,10 +1448,15 @@ class ChromeBrowserTool:
             dns_posture["spf_record"] = spf_txt.splitlines()[0][:140] if dns_posture["spf_present"] else "Eksik"
             dns_posture["dmarc_present"] = "v=dmarc1" in dmarc_txt.lower()
             dns_posture["dmarc_record"] = dmarc_txt.splitlines()[0][:140] if dns_posture["dmarc_present"] else "Eksik (CWE-290 E-posta Spoofing Riski)"
+        elif is_ip_literal:
+            dns_posture["note"] = "Ham IP adreslerinde alan adı e-posta (SPF/DMARC) kaydı uygulanmaz."
 
         # Compute consolidated finding list & security score (0-100)
         findings = []
         score = 100
+        if parsed.scheme != "https":
+            findings.append({"severity": "YÜKSEK", "finding": "Site HTTPS (SSL/TLS şifrelemesi) kullanmıyor; HTTP üzerinden açık metin çalışıyor (CWE-319)"})
+            score -= 20
         for mh in page_data.get("missing_security_headers") or []:
             findings.append({"severity": "ORTA", "finding": f"Eksik HTTP Güvenlik Başlığı: {mh}"})
             score -= 6
@@ -1428,7 +1477,7 @@ class ChromeBrowserTool:
         if page_data.get("cors_allow_origin") == "*":
             findings.append({"severity": "DÜŞÜK", "finding": "Geniş CORS Politikası: Access-Control-Allow-Origin: * (CWE-942)"})
             score -= 4
-        if host and host != "localhost" and not dns_posture.get("dmarc_present"):
+        if dns_posture.get("applicable") and not dns_posture.get("dmarc_present"):
             findings.append({"severity": "ORTA", "finding": "DNS _dmarc kaydı bulunamadı — Alan adı e-posta taklidine (Spoofing) açık olabilir (CWE-290)"})
             score -= 6
         if not meta_files.get("security_txt", {}).get("found"):
@@ -1437,6 +1486,8 @@ class ChromeBrowserTool:
 
         return {
             "target_url": url,
+            "reachable": True,
+            "is_ip_target": is_ip_literal,
             "security_posture_score": max(score, 10),
             "tls": tls_info,
             "page": page_data,
