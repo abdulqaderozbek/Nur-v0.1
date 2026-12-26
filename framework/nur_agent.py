@@ -829,6 +829,7 @@ class NurAutonomousAgent:
             in_inline_think = False
             acc_answer = ""
             seen_paras = set()
+            checked_block_idx = 0
 
             async with session.post(f"{self.ollama_url}/api/chat", json=chat_payload) as resp:
                 async for raw_line in resp.content:
@@ -873,12 +874,20 @@ class NurAutonomousAgent:
                             telemetry_emitted = True
                         acc_answer += tok
                         if "\n\n" in tok and (acc_answer.count("```") % 2) == 0:
-                            paras = [p.strip() for p in acc_answer.split("\n\n") if len(p.strip()) > 85 and "```" not in p]
-                            if paras:
-                                norm_p = re.sub(r"\s+", " ", paras[-1].lower())
-                                if norm_p in seen_paras:
-                                    break
-                                seen_paras.add(norm_p)
+                            raw_blocks = [p.strip() for p in acc_answer.split("\n\n") if p.strip()]
+                            completed_blocks = raw_blocks if acc_answer.endswith("\n\n") else raw_blocks[:-1]
+                            stop_repeat = False
+                            while checked_block_idx < len(completed_blocks):
+                                blk = completed_blocks[checked_block_idx]
+                                checked_block_idx += 1
+                                if len(blk) > 95 and "```" not in blk:
+                                    norm_p = re.sub(r"\s+", " ", blk.lower())
+                                    if norm_p in seen_paras:
+                                        stop_repeat = True
+                                        break
+                                    seen_paras.add(norm_p)
+                            if stop_repeat:
+                                break
                         yield {"type": "token", "content": tok}
 
             if telemetry_prefix and not telemetry_emitted:
