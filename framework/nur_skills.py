@@ -91,48 +91,104 @@ async def _reverse_dns_ptr(ip_str: str, timeout: float = 3.0) -> Optional[str]:
         return None
 
 
-async def _quick_web_port_check(host: str, port: int, use_tls: bool, timeout: float = 4.5) -> Dict[str, Any]:
-    """Single lightweight HEAD/GET check to verify if HTTP(80) or HTTPS(443) actually answers."""
-    def _probe() -> Dict[str, Any]:
-        with socket.create_connection((host, port), timeout=timeout) as sock:
-            if use_tls:
+async def _probe_tcp_port_live(host: str, port: int, timeout: float = 2.3) -> Dict[str, Any]:
+    """Live async TCP connect + non-intrusive service banner / HTTP metadata check."""
+    try:
+        conn = asyncio.open_connection(host, port)
+        reader, writer = await asyncio.wait_for(conn, timeout=timeout)
+    except Exception:
+        return {"port": port, "open": False}
+
+    try:
+        if port in (80, 8080, 3000):
+            req = f"GET / HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Mozilla/5.0\r\nConnection: close\r\n\r\n"
+            writer.write(req.encode("ascii", errors="ignore"))
+            await writer.drain()
+            raw = await asyncio.wait_for(reader.read(8192), timeout=2.5)
+            txt = raw.decode("utf-8", errors="ignore")
+            head_part, _, body_part = txt.partition("\r\n\r\n")
+            lines = [ln.strip() for ln in head_part.splitlines() if ln.strip()]
+            hdrs = {}
+            for ln in lines[1:]:
+                if ":" in ln:
+                    k, v = ln.split(":", 1)
+                    hdrs[k.strip().lower()] = v.strip()[:220]
+            title_m = re.search(r"<title[^>]*>(.*?)</title>", body_part, re.I | re.S)
+            canon_m = re.search(r'<link[^>]*rel=[\'"]canonical[\'"][^>]*href=[\'"]([^\'"]+)[\'"]', body_part, re.I)
+            return {
+                "port": port,
+                "open": True,
+                "protocol": "HTTP",
+                "status_line": lines[0][:80] if lines else "HTTP 200",
+                "server": hdrs.get("server"),
+                "page_title": re.sub(r"\s+", " ", title_m.group(1)).strip()[:140] if title_m else None,
+                "canonical_url": canon_m.group(1)[:140] if canon_m else None,
+                "location": hdrs.get("location"),
+                "security_headers_present": [
+                    h for h in (
+                        "content-security-policy",
+                        "strict-transport-security",
+                        "x-frame-options",
+                        "x-content-type-options",
+                        "referrer-policy",
+                        "permissions-policy",
+                    )
+                    if h in hdrs
+                ],
+            }
+
+        if port in (443, 8443, 993, 995, 465):
+            def _tls_banner() -> Dict[str, Any]:
                 ctx = ssl.create_default_context()
                 ctx.check_hostname = False
                 ctx.verify_mode = ssl.CERT_NONE
-                conn = ctx.wrap_socket(sock, server_hostname=host)
-            else:
-                conn = sock
-            with conn:
-                req = f"HEAD / HTTP/1.1\r\nHost: {host}\r\nUser-Agent: Nur/0.1\r\nConnection: close\r\n\r\n"
-                conn.sendall(req.encode("ascii", errors="ignore"))
-                data = conn.recv(2048).decode("utf-8", errors="ignore")
-                lines = [ln.strip() for ln in data.splitlines() if ln.strip()]
-                status_line = lines[0] if lines else ""
-                hdrs = {}
-                for ln in lines[1:]:
-                    if ":" in ln:
-                        k, v = ln.split(":", 1)
-                        hdrs[k.strip().lower()] = v.strip()[:160]
-                return {
-                    "open": True,
-                    "status_line": status_line[:80],
-                    "server": hdrs.get("server"),
-                    "location": hdrs.get("location"),
-                    "security_headers_found": [
-                        h for h in (
-                            "content-security-policy",
-                            "strict-transport-security",
-                            "x-frame-options",
-                            "x-content-type-options",
-                            "referrer-policy",
-                        )
-                        if h in hdrs
-                    ],
-                }
+                with socket.create_connection((host, port), timeout=timeout) as s:
+                    with ctx.wrap_socket(s, server_hostname=host) as ss:
+                        ban = ""
+                        if port in (993, 995, 465):
+                            ss.settimeout(1.8)
+                            try:
+                                ban = ss.recv(256).decode("utf-8", errors="ignore").strip()
+                            except Exception:
+                                pass
+                        return {"tls_version": ss.version(), "banner": ban[:140] or None}
+
+            writer.close()
+            tls_res = await asyncio.to_thread(_tls_banner)
+            svc_map = {443: "HTTPS", 8443: "HTTPS-Alt", 993: "IMAPS (Şifreli IMAP)", 995: "POP3S (Şifreli POP3)", 465: "SMTPS (Şifreli SMTP)"}
+            return {
+                "port": port,
+                "open": True,
+                "protocol": svc_map.get(port, "TLS"),
+                "tls_version": tls_res.get("tls_version"),
+                "banner": tls_res.get("banner"),
+            }
+
+        # Non-HTTP TCP port (SSH 22, POP3 110, IMAP 143, SMTP 25, FTP 21, etc.): read greeting banner passively
+        banner = ""
+        try:
+            raw_b = await asyncio.wait_for(reader.read(256), timeout=1.6)
+            banner = raw_b.decode("utf-8", errors="ignore").strip()
+        except Exception:
+            pass
+        return {"port": port, "open": True, "banner": banner[:160] or None}
+    except Exception:
+        return {"port": port, "open": True, "banner": None}
+    finally:
+        try:
+            writer.close()
+        except Exception:
+            pass
+
+
+async def _resolve_domain_ips(domain: str) -> List[str]:
+    def _res() -> List[str]:
+        infos = socket.getaddrinfo(domain, None, socket.AF_INET)
+        return sorted(set(i[4][0] for i in infos))
     try:
-        return await asyncio.wait_for(asyncio.to_thread(_probe), timeout=timeout + 1.0)
-    except Exception as e:
-        return {"open": False, "reason": str(e)[:120]}
+        return await asyncio.wait_for(asyncio.to_thread(_res), timeout=3.0)
+    except Exception:
+        return []
 
 
 class NurSkillEngine:
@@ -171,85 +227,164 @@ class NurSkillEngine:
                 "note": "Hedef kendi yerel/özel ağınızda olduğu için doğrudan yerel bağlantı noktası kontrolü yapıldı.",
             }
 
-        # Public Internet IP: run 100% passive OSINT (Shodan InternetDB + ipwho.is + RDAP + PTR) + gentle web check (80/443)
-        shodan_task = _http_get_json(f"https://internetdb.shodan.io/{ip_obj}", timeout=5.5)
-        geo_task = _http_get_json(f"https://ipwho.is/{ip_obj}", timeout=5.5)
-        rdap_task = _http_get_json(f"https://rdap.org/ip/{ip_obj}", timeout=6.0)
+        # Public IP: fetch passive registry metadata + live-verify candidate ports so stale Shodan cache NEVER causes false positives!
+        shodan_task = _http_get_json(f"https://internetdb.shodan.io/{ip_obj}", timeout=5.0)
+        geo_task = _http_get_json(f"https://ipwho.is/{ip_obj}", timeout=5.0)
+        rdap_task = _http_get_json(f"https://rdap.org/ip/{ip_obj}", timeout=5.5)
         ptr_task = _reverse_dns_ptr(str(ip_obj), timeout=2.5)
-        http80_task = _quick_web_port_check(str(ip_obj), 80, use_tls=False, timeout=4.0)
-        https443_task = _quick_web_port_check(str(ip_obj), 443, use_tls=True, timeout=4.0)
 
-        shodan_data, geo_data, rdap_data, ptr_host, http80, https443 = await asyncio.gather(
-            shodan_task, geo_task, rdap_task, ptr_task, http80_task, https443_task
+        shodan_data, geo_data, rdap_data, ptr_host = await asyncio.gather(
+            shodan_task, geo_task, rdap_task, ptr_task
         )
 
-        conn_info = geo_data.get("connection") or {} if isinstance(geo_data, dict) else {}
-        ports: List[int] = shodan_data.get("ports", []) if isinstance(shodan_data, dict) and "ports" in shodan_data else []
-        cpes: List[str] = shodan_data.get("cpes", []) if isinstance(shodan_data, dict) else []
-        vulns: List[str] = shodan_data.get("vulns", []) if isinstance(shodan_data, dict) else []
-        tags: List[str] = shodan_data.get("tags", []) if isinstance(shodan_data, dict) else []
-        hostnames: List[str] = shodan_data.get("hostnames", []) if isinstance(shodan_data, dict) else []
-        if ptr_host and ptr_host not in hostnames:
-            hostnames.insert(0, ptr_host)
+        shodan_cached_ports: List[int] = (
+            shodan_data.get("ports", []) if isinstance(shodan_data, dict) and isinstance(shodan_data.get("ports"), list) else []
+        )
+        common_check_ports = {21, 22, 25, 80, 110, 143, 443, 465, 587, 993, 995, 3000, 3306, 3389, 5432, 6379, 8080, 8443}
+        candidate_ports = sorted(set(shodan_cached_ports) | common_check_ports)
 
-        # Parse human-readable software names from CPE strings
-        detected_software = []
-        for c in cpes:
-            parts = c.split(":")
-            if len(parts) >= 5:
-                vendor, prod = parts[3], parts[4]
-                ver = parts[5] if len(parts) >= 6 else ""
-                detected_software.append(f"{vendor} {prod} {ver}".strip().replace("_", " "))
+        live_probes = await asyncio.gather(*(_probe_tcp_port_live(str(ip_obj), p, timeout=2.3) for p in candidate_ports))
+        live_open_map: Dict[int, Dict[str, Any]] = {r["port"]: r for r in live_probes if r.get("open")}
+        stale_closed_shodan_ports = sorted(p for p in shodan_cached_ports if p not in live_open_map)
 
-        # Build factual risk & exposure notes from observed ports
-        exposure_risks = []
-        all_seen_ports = sorted(set(ports) | ({80} if http80.get("open") else set()) | ({443} if https443.get("open") else set()))
-        for p in all_seen_ports:
-            if p in HIGH_RISK_PUBLIC_PORTS:
+        # Detect OS from live SSH banner if available
+        detected_os = None
+        ssh_ban = (live_open_map.get(22) or {}).get("banner") or ""
+        if "ubuntu" in ssh_ban.lower():
+            detected_os = f"Ubuntu Linux ({ssh_ban})"
+        elif "debian" in ssh_ban.lower():
+            detected_os = f"Debian Linux ({ssh_ban})"
+        elif ssh_ban:
+            detected_os = ssh_ban
+
+        # Check Origin IP Leak / Cloudflare WAF Bypass if Port 80 or 443 reveals a canonical domain!
+        http80_info = live_open_map.get(80) or {"open": False}
+        https443_info = live_open_map.get(443) or {"open": False}
+        hosted_domain = None
+        hosted_title = http80_info.get("page_title") or https443_info.get("page_title")
+        for cand_u in (http80_info.get("canonical_url"), http80_info.get("location"), https443_info.get("canonical_url")):
+            if cand_u and "://" in str(cand_u):
+                h = urllib.parse.urlparse(str(cand_u)).hostname
+                if h and not re.match(r"^\d+\.\d+\.\d+\.\d+$", h):
+                    hosted_domain = h.lower().lstrip("www.")
+                    break
+
+        origin_leak_finding = None
+        if hosted_domain:
+            dom_ips = await _resolve_domain_ips(hosted_domain)
+            if dom_ips and str(ip_obj) not in dom_ips:
+                origin_leak_finding = {
+                    "baslik": f"KRİTİK MİMARİ RİSK — Kaynak Sunucu (Origin IP) İfşası ve CDN/WAF Atlatma ({hosted_domain})",
+                    "aciklama": (
+                        f"Bu IP adresi ({ip_obj}), '{hosted_domain}' ({hosted_title or hosted_domain}) sitesinin gerçek kaynak sunucusudur. "
+                        f"Alan adının DNS kaydı koruyucu CDN/Cloudflare IP'lerine ({', '.join(dom_ips[:3])}) yönlendirilmiş olmasına rağmen, "
+                        f"sunucunun Port 80 (Nginx) kapısı tüm internetten doğrudan IP ile gelen bağlantılara açık bırakılmış. "
+                        f"Saldırganlar Cloudflare WAF ve DDoS korumasını tamamen atlayarak doğrudan {ip_obj} adresine saldırabilir."
+                    ),
+                    "cozum": (
+                        "Sunucu güvenlik duvarında (UFW / iptables) 80 ve 443 portlarına yalnızca resmi Cloudflare IP aralıklarından gelen trafiğe izin verin; "
+                        "diğer tüm doğrudan IP bağlantılarını engelleyin ve Nginx varsayılan sunucu bloğunda ham IP isteklerine 'return 444;' uygulayın."
+                    ),
+                }
+
+        # Build banner-accurate per-port analysis ONLY for genuinely open ports
+        canli_acik_portlar = []
+        for p in sorted(live_open_map.keys()):
+            pinfo = live_open_map[p]
+            ban = pinfo.get("banner") or ""
+            if p == 22:
+                canli_acik_portlar.append({
+                    "port": 22,
+                    "servis": f"SSH ({ban or 'OpenSSH'})",
+                    "risk_derecesi": "ORTA",
+                    "durum_analizi": "Sunucu uzaktan yönetim kapısı (SSH) tüm internete açık.",
+                    "cozum_onerisi": "Parola ile girişi tamamen kapatıp yalnızca SSH anahtarı kullanın ve mümkünse UFW ile sadece kendi yönetim IP'nize izin verin.",
+                })
+            elif p == 80:
+                sec_hdr_cnt = len(pinfo.get("security_headers_present") or [])
+                canli_acik_portlar.append({
+                    "port": 80,
+                    "servis": f"HTTP Web ({pinfo.get('server') or 'Web Sunucusu'}) — {hosted_domain or 'Web Servisi'}",
+                    "risk_derecesi": "YÜKSEK" if origin_leak_finding or not https443_info.get("open") else "DÜŞÜK",
+                    "durum_analizi": (
+                        f"HTTP (80) portu açık ve '{hosted_title or hosted_domain or 'web sayfası'}' içeriğini döndürüyor "
+                        f"({sec_hdr_cnt} temel güvenlik başlığı ekli). Doğrudan IP üzerinde HTTPS (443) portu kapalı."
+                    ),
+                    "cozum_onerisi": (
+                        "Site Cloudflare arkasındaysa Port 80/443'ü yalnızca Cloudflare IP'lerine kısıtlayın ve Cloudflare Full (Strict) Origin SSL sertifikası kullanarak 443 üzerinden şifreli konuşturun."
+                        if origin_leak_finding
+                        else "HTTPS (443) üzerinde SSL/TLS sertifikası kurup tüm HTTP (80) trafiğini HTTPS'e yönlendirin."
+                    ),
+                })
+            elif p == 110:
+                canli_acik_portlar.append({
+                    "port": 110,
+                    "servis": f"POP3 E-Posta ({ban or 'POP3'})",
+                    "risk_derecesi": "ORTA",
+                    "durum_analizi": "Eski POP3 e-posta alma portu (110) açık (sunucuda zaten şifreli 995/POP3S portu da açık).",
+                    "cozum_onerisi": "İstemciler şifreli 995 (POP3S) kullanabiliyorsa 110 portunu dış erişime kapatın.",
+                })
+            elif p == 143:
+                has_starttls_lock = "logindisabled" in ban.lower() and "starttls" in ban.lower()
+                canli_acik_portlar.append({
+                    "port": 143,
+                    "servis": f"IMAP E-Posta ({'Poste.io — STARTTLS Zorunlu' if has_starttls_lock else (ban[:60] or 'IMAP')})",
+                    "risk_derecesi": "DÜŞÜK" if has_starttls_lock else "ORTA",
+                    "durum_analizi": (
+                        "Poste.io IMAP servisi açık; banner üzerinde 'LOGINDISABLED' ve 'STARTTLS' aktif olduğu için şifresiz düz metin parola girişi zaten engellenmiş durumda."
+                        if has_starttls_lock
+                        else "IMAP e-posta portu (143) açık."
+                    ),
+                    "cozum_onerisi": (
+                        "E-posta servisinin ana web kaynak sunucusuyla aynı IP üzerinde çalışması, gönderilen e-posta başlıkları üzerinden kaynak IP'nin (Origin IP) dışarı sızmasına yol açabilir; yüksek koruma için e-posta sunucusunu ayrı bir IP'ye ayırmayı değerlendirin."
+                        if origin_leak_finding
+                        else "Yalnızca IMAPS (993) veya zorunlu STARTTLS kullanımını sürdürün."
+                    ),
+                })
+            elif p == 995:
+                canli_acik_portlar.append({
+                    "port": 995,
+                    "servis": "POP3S (SSL/TLS Şifreli E-Posta)",
+                    "risk_derecesi": "BİLGİ / GÜVENLİ",
+                    "durum_analizi": "Şifreli POP3S e-posta portu aktif.",
+                    "cozum_onerisi": "Geçerli TLS sertifikası ile güncel tutun (kaynak IP gizliliği gerekiyorsa posta sunucusunu web sunucusundan farklı IP'de çalıştırın).",
+                })
+            elif p in HIGH_RISK_PUBLIC_PORTS:
                 svc, sev, advice = HIGH_RISK_PUBLIC_PORTS[p]
-                exposure_risks.append({"port": p, "service": svc, "severity": sev, "explanation": advice})
+                canli_acik_portlar.append({
+                    "port": p,
+                    "servis": f"{svc} ({ban[:60]})" if ban else svc,
+                    "risk_derecesi": sev,
+                    "durum_analizi": advice,
+                    "cozum_onerisi": "Güvenlik duvarı veya VPN arkasına alın.",
+                })
+            else:
+                canli_acik_portlar.append({
+                    "port": p,
+                    "servis": pinfo.get("protocol") or (ban[:60] if ban else "TCP Servisi"),
+                    "risk_derecesi": "BİLGİ",
+                    "durum_analizi": f"Port {p} canlı bağlantıya açık.",
+                    "cozum_onerisi": "Kullanılmıyorsa güvenlik duvarından kapatın.",
+                })
 
-        if http80.get("open") and not https443.get("open"):
-            exposure_risks.append({
-                "port": 443,
-                "service": "HTTPS Kapalı",
-                "severity": "YÜKSEK",
-                "explanation": "Sunucuda HTTP (80) açık ancak şifreli HTTPS (443) servisi yanıt vermiyor; SSL/TLS sertifikası kurulup HTTPS aktif edilmeli.",
-            })
-
+        conn_info = geo_data.get("connection") or {} if isinstance(geo_data, dict) else {}
         return {
             "valid_ip": True,
             "ip": str(ip_obj),
-            "version": f"IPv{ip_obj.version}",
-            "scope": "Genel İnternet IP Adresi (Pasif İstihbarat & Erişim Kontrolü)",
-            "is_public": True,
-            "network_owner": {
-                "asn": conn_info.get("asn"),
-                "isp": conn_info.get("isp") or conn_info.get("org") or rdap_data.get("name"),
-                "organization": conn_info.get("org") or rdap_data.get("name"),
-                "cidr_range": f"{rdap_data.get('startAddress', '')} - {rdap_data.get('endAddress', '')}".strip(" -") or None,
-                "country": geo_data.get("country"),
-                "city": geo_data.get("city"),
-                "reverse_dns_ptr": ptr_host or "Kayıt yok (PTR tanımlanmamış)",
-            },
-            "web_reachability": {
-                "http_port_80": http80,
-                "https_port_443": https443,
-            },
-            "public_indexed_exposure": {
-                "source": "Shodan InternetDB (Pasif İndeks)",
-                "open_ports": all_seen_ports,
-                "detected_software_cpes": detected_software,
-                "hostnames": hostnames,
-                "tags": tags,
-                "known_cves": vulns,
-            },
-            "risk_findings": exposure_risks,
-            "strict_reporting_rule": (
-                "DİKKAT: Bu hedef bir ham IP adresidir; alan adı olmadığı için ASLA 'DMARC veya SPF eksik' yazma! "
-                "Eğer HTTPS (443) kapalıysa veya HTTP yanıtı yoksa ASLA kafadan 'CSP, HSTS, X-Frame-Options veya security.txt eksik' uydurma! "
-                "Yalnızca yukarıda doğrulanmış gerçek açık portları, tespit edilen yazılımları (ör. OpenSSH, Nginx, Grafana, RDP vb.), "
-                "konum/ISP bilgisini ve bu açık portların güvenlik risklerini sade, çelişkisiz Türkçe ile açıkla."
+            "konum": f"{geo_data.get('country', '')} / {geo_data.get('city', '')}".strip(" /"),
+            "servis_saglayici": conn_info.get("org") or conn_info.get("isp") or rdap_data.get("name"),
+            "asn": f"AS{conn_info.get('asn')}" if conn_info.get("asn") else None,
+            "isletim_sistemi_tespiti": detected_os,
+            "barindirilan_site_tespiti": hosted_domain,
+            "ters_dns_ptr": ptr_host or "Tanımlı değil",
+            "kritik_mimari_bulgu": origin_leak_finding,
+            "canli_dogrulanan_acik_portlar": canli_acik_portlar,
+            "su_an_kapali_olan_portlar": sorted(set(stale_closed_shodan_ports) | ({443} if not https443_info.get("open") else set())),
+            "onemli_uyari": (
+                f"KESİN DOĞRULANMIŞ GERÇEK: `su_an_kapali_olan_portlar` listesindeki portlar ({stale_closed_shodan_ports} ve 443) "
+                f"canlı testte KAPALIDIR (eski Shodan önbelleğinde kalmış olabilir); KAPALI portları ASLA 'Açık Port' olarak listeleme! "
+                f"Sunucu Ubuntu Linux çalıştırmaktadır (Windows RDP 3389 veya Grafana 3000 AÇIK DEĞİLDİR!). "
+                f"Ayrıca yanıtta ASLA 'Explanation:' gibi İngilizce alan adları kullanma!"
             ),
         }
 

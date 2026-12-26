@@ -758,16 +758,16 @@ class NurAutonomousAgent:
                 if "ip_intel" in tool_names:
                     augmented_last = (
                         f"{user_msg}\n\n"
-                        f"[DOĞRULANMIŞ IP İSTİHBARAT VE SERVİS VERİLERİ]:\n{obs_json}\n\n"
-                        f"Yukarıdaki gerçek verilere dayanarak kesinlikle ÇELİŞKİSİZ, sade ve herkesin kolayca anlayabileceği Türkçe ile yanıtla.\n"
+                        f"[CANLI DOĞRULANMIŞ IP VE SERVİS VERİLERİ]:\n{obs_json}\n\n"
+                        f"Yukarıdaki canlı doğrulanmış verilere dayanarak %100 doğru, çelişkisiz ve akıcı Türkçe ile yanıtla.\n"
                         f"KESİN KURALLAR:\n"
-                        f"- Bu bir ham IP adresidir (alan adı değildir); bu yüzden ASLA 'DMARC eksik' veya 'SPF eksik' YAZMA!\n"
-                        f"- Eğer `https_port_443.open` false ise ama `http_port_80.open` true veya `open_ports` doluysa, ASLA 'IP adresine hiç erişilemiyor / sunucu tamamen kapalı' deme! Bunun yerine 'Sunucu aktif, HTTP (80) ve diğer portlar açık ancak şifreli HTTPS (443) kapalı' şeklinde doğru durumu açıkla.\n"
-                        f"- Yanıt vermeyen bir web portu için ASLA ezbere 'CSP, HSTS, X-Frame-Options veya security.txt eksik' listesi uydurma!\n"
-                        f"Yanıtını şu 3 sade başlıkla sun:\n"
-                        f"1. **IP ve Sunucu Durumu Özeti** (Konum, servis sağlayıcı/kurum, sunucunun açık olup olmadığı ve HTTP/HTTPS erişim durumu)\n"
-                        f"2. **Tespit Edilen Açık Kapılar (Portlar) ve Riskler** (Verideki gerçek `open_ports`, `detected_software_cpes` ve `risk_findings` maddelerini sade Türkçe ile tek tek açıkla)\n"
-                        f"3. **Nasıl Güvene Alınır?** (Tespit edilen açık portları — ör. 3389 RDP, 3000 panel, 22 SSH, 110/143 e-posta, HTTPS eksikliği vb. — kapatmak veya korumak için net adımlar)"
+                        f"1. Yalnızca `canli_dogrulanan_acik_portlar` içindeki portları açık port olarak yaz! `su_an_kapali_olan_portlar` içindeki kapalı portları (ör. 443, 3000, 3389 vb.) ASLA 'Açık Port' başlığı altına koyma!\n"
+                        f"2. Eğer `kritik_mimari_bulgu` doluysa (ör. Cloudflare arkasındaki bir sitenin gerçek kaynak sunucu / Origin IP'sinin Port 80 üzerinden doğrudan internete açık olması), bunu EN ÖNEMLİ bulgu olarak net şekilde açıkla!\n"
+                        f"3. Yanıtta ASLA 'Explanation:', 'Severity:' gibi İngilizce kelimeler veya ham JSON alan adları kullanma.\n"
+                        f"Yanıtını şu 3 net başlıkla sun:\n"
+                        f"1. **Sunucu Özeti ve Kritik Mimari Bulgu** (Konum, servis sağlayıcı, tespit edilen işletim sistemi, barındırılan site ve varsa kaynak sunucu / Cloudflare WAF atlatma riski)\n"
+                        f"2. **Canlı Doğrulanan Açık Portlar** (Sadece gerçekten açık olan portları, çalışan gerçek servisi — ör. OpenSSH Ubuntu, Nginx, Poste.io — ve durumunu sade Türkçe ile sırala; eski Shodan kayıtlarında görünüp şu an kapalı olan portları tek bir bilgilendirme cümlesiyle kapalı olarak belirt)\n"
+                        f"3. **Nasıl Kapatılır ve Korumaya Alınır?** (UFW / güvenlik duvarı ile Cloudflare IP kısıtlaması, Nginx ham IP engeli, SSH ve e-posta izolasyonu için net adımlar)"
                     )
                 elif tool_names <= {"web_security_audit", "chrome_open", "chrome_inspect", "domain_dns_intel"}:
                     web_obs = next((o["output"] for o in tool_observations if o["tool"] in ("web_security_audit", "chrome_open", "chrome_inspect")), None)
