@@ -3,567 +3,164 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Nur-CyberSec AI — Siber Güvenlik Konsolu</title>
-    <meta name="description" content="Nur-CyberSec: Sızma testleri, zafiyet analizi ve derin mantıksal akıl yürütme özellikli yeni nesil siber güvenlik yapay zeka asistanı.">
+    <title>Nur</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;500;600;700&family=Inter:wght@300;400;500;600;700;800&family=Outfit:wght@500;600;700;800;900&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="style.css?v=2.5">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="style.css?v=4.0">
 </head>
 <body>
-    <!-- Ambient Cyber Background -->
-    <div class="cyber-background">
-        <div class="grid-overlay"></div>
-        <div class="radial-vignette"></div>
-        <div class="glow-orb orb-1"></div>
-        <div class="glow-orb orb-2"></div>
-    </div>
-
-    <div class="app-container">
-        <!-- Sidebar / Sol Güvenlik Paneli -->
+    <div class="workspace">
+        <!-- Left Sidebar (Antigravity Style) -->
         <aside class="sidebar" id="sidebar">
-            <div class="sidebar-header">
-                <div class="brand">
-                    <div class="brand-icon">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                            <path d="m9 12 2 2 4-4"/>
-                        </svg>
-                    </div>
-                    <div class="brand-text">
-                        <h1>NUR<span class="highlight">.CYBER</span></h1>
-                        <span class="sub-badge">v0.1 • DeepSeek-R1 Reasoning</span>
-                    </div>
+            <div class="sidebar-top">
+                <div class="brand-row">
+                    <span class="brand-mark"></span>
+                    <span class="brand-name">Nur</span>
+                    <span class="brand-ver">0.1</span>
                 </div>
-                <button id="collapseSidebarBtn" class="sidebar-close-btn" title="Paneli Daralt">
-                    <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><polyline points="15 18 9 12 15 6"/></svg>
+                <button class="icon-btn" id="collapseSidebarBtn" title="Kenar çubuğunu gizle" aria-label="Kenar çubuğunu gizle">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2"/>
+                        <line x1="9" y1="3" x2="9" y2="21"/>
+                    </svg>
                 </button>
             </div>
 
-            <!-- System Spec Card -->
-            <div class="system-status-card">
-                <div class="status-indicator">
-                    <span class="pulse-dot"></span>
-                    <span id="statusText">Ollama Aktif (GPU Hızlandırma)</span>
-                </div>
-                <div class="spec-row">
-                    <span class="spec-label">Model:</span>
-                    <strong id="activeModelName" class="spec-val cyan">nur:0.1 (14.8B CoT)</strong>
-                </div>
-                <div class="spec-row">
-                    <span class="spec-label">Donanım:</span>
-                    <span class="spec-val">Yerel CUDA GPU (%100 GPU)</span>
-                </div>
-                <div class="spec-row">
-                    <span class="spec-label">Bağlam Penceresi:</span>
-                    <span class="spec-val green">8K Q8_0 (Flash-Attn)</span>
-                </div>
-                <div class="spec-row">
-                    <span class="spec-label">Kuantizasyon:</span>
-                    <span class="spec-val">Q4_K_M (14.8B)</span>
-                </div>
-                <div class="spec-row">
-                    <span class="spec-label">Hedef Sandbox:</span>
-                    <span class="spec-val green">Port 9090 [Aktif]</span>
-                </div>
+            <div class="sidebar-actions">
+                <button class="new-chat-btn" id="newChatBtn">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="12" y1="5" x2="12" y2="19"/>
+                        <line x1="5" y1="12" x2="19" y2="12"/>
+                    </svg>
+                    <span>New Conversation</span>
+                </button>
             </div>
 
-            <!-- Autonomous Agent & Tool Missions -->
-            <div class="sidebar-section">
-                <div class="section-title-wrap">
-                    <span class="section-badge">OTONOM AJAN</span>
-                    <h3>🛠️ Araç & Keşif Görevleri</h3>
-                </div>
-                <div class="quick-prompts">
-                    <button class="quick-btn" data-prompt="CMD içinde `nmap --version && tshark --version && netstat -ano | findstr LISTENING` komutunu çalıştır ve açık dinleyen portları güvenlik açısından analiz et.">
-                        <span class="icon">💻</span>
-                        <div class="btn-text">
-                            <strong>1. CMD ile Sistem &amp; Port Tara</strong>
-                            <small>Dahili cmd.exe + Nmap &amp; TShark CLI</small>
-                        </div>
-                    </button>
-                    <button class="quick-btn" data-prompt="Python kodu yazıp kendi içinde çalıştırarak (python_exec) bellek içi SQLite üzerinde önce SQL Injection zafiyetini göster, ardından parametrik güvenli sorgu yamasını çalıştırıp SQLi saldırısının engellendiğini kanıtla.">
-                        <span class="icon">🐍</span>
-                        <div class="btn-text">
-                            <strong>2. Python Kodu Yaz &amp; Yürüt</strong>
-                            <small>Otonom kod üretimi + canlı çalıştırma</small>
-                        </div>
-                    </button>
-                    <button class="quick-btn" data-prompt="127.0.0.1 üzerinde Nmap 7.92 ile açık portları ve servis versiyonlarını tara, bulguları analiz et.">
-                        <span class="icon">📡</span>
-                        <div class="btn-text">
-                            <strong>3. Nmap 7.92 Servis Keşfi</strong>
-                            <small>Resmi Nmap CLI port ve banner tespiti</small>
-                        </div>
-                    </button>
-                    <button class="quick-btn" data-prompt="Wireshark / TShark ile port 9090 trafiğinden PCAP paketi yakala, TShark ile paketleri çözümle ve Wireshark GUI penceresinde aç.">
-                        <span class="icon">🦈</span>
-                        <div class="btn-text">
-                            <strong>4. Wireshark 4.6 PCAP Yakala &amp; Aç</strong>
-                            <small>TShark CLI analiz + Wireshark GUI</small>
-                        </div>
-                    </button>
-                    <button class="quick-btn" data-prompt="Google Chrome'u açarak http://127.0.0.1:9090 adresini başlat ve sayfanın DOM yapısını ve eksik HTTP güvenlik başlıklarını (CSP, HSTS, X-Frame-Options) denetle.">
-                        <span class="icon">🌍</span>
-                        <div class="btn-text">
-                            <strong>5. Chrome Aç &amp; Başlık Denetle</strong>
-                            <small>Masaüstü Chrome + Headless V8 DOM</small>
-                        </div>
-                    </button>
-                    <button class="quick-btn" data-prompt="aiohttp kütüphanesi için Google OSV veritabanından ve internetten güncel CVE güvenlik bültenlerini araştır, CWE sınıflarını ve güvenli sürüm önerilerini özetle.">
-                        <span class="icon">🌐</span>
-                        <div class="btn-text">
-                            <strong>6. İnternet &amp; Canlı CVE Araştır</strong>
-                            <small>DuckDuckGo + Google OSV API</small>
-                        </div>
-                    </button>
-                </div>
-            </div>
+            <div class="sidebar-section-label">Conversations</div>
+            <div class="conv-list" id="convList"></div>
 
-            <!-- Sidebar Footer -->
             <div class="sidebar-footer">
-                <button id="openTerminalBtn" class="action-btn testbed-btn" style="background: linear-gradient(135deg, rgba(56,189,248,0.22), rgba(99,102,241,0.22)); border-color: rgba(56,189,248,0.5);" title="Dahili CMD & Python Kod Yürütme Terminali">
-                    💻 Dahili CMD &amp; Kod Terminali
-                </button>
-                <button id="openBenchmarkBtn" class="action-btn testbed-btn" style="background: linear-gradient(135deg, rgba(16,185,129,0.2), rgba(6,182,212,0.2)); border-color: rgba(16,185,129,0.45);" title="Gerçek 10 Senaryolu Benchmark Sonuçları">
-                    🏆 Benchmark Raporu (v2)
-                </button>
-                <button id="openSandboxBtn" class="action-btn testbed-btn" title="Canlı Zafiyet Testbed & Sandbox">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                    🎯 Siber Testbed (Port 9090)
-                </button>
-                <button id="clearChatBtn" class="action-btn secondary-btn" title="Sohbet Geçmişini Temizle">
-                    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><path d="M3 6h18m-2 0v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6m3 0V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/></svg>
-                    Sohbeti Sıfırla
-                </button>
-                <button id="settingsToggleBtn" class="action-btn secondary-btn" title="Model Parametreleri">
-                    <svg viewBox="0 0 24 24" width="15" height="15" stroke="currentColor" stroke-width="2" fill="none"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-                    Parametreler
+                <div class="status-pill">
+                    <span class="status-dot" id="statusDot"></span>
+                    <span id="statusLabel">Nur v0.1</span>
+                </div>
+                <button class="icon-btn" id="settingsBtn" title="Model parametreleri" aria-label="Ayarlar">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="3"/>
+                        <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+                    </svg>
                 </button>
             </div>
         </aside>
 
-        <!-- Main Chat Area / Ana Sohbet Konsolu -->
-        <main class="chat-main" id="chatMain">
-            <header class="chat-header">
-                <div class="header-left">
-                    <button id="openSidebarBtn" class="icon-btn toggle-sidebar-btn" title="Paneli Aç/Kapat">
-                        <svg viewBox="0 0 24 24" width="20" height="20" stroke="currentColor" stroke-width="2" fill="none"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+        <!-- Main Chat Area -->
+        <main class="main-pane">
+            <header class="topbar">
+                <div class="topbar-left">
+                    <button class="icon-btn hidden" id="openSidebarBtn" title="Kenar çubuğunu göster" aria-label="Kenar çubuğunu göster">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="3" y="3" width="18" height="18" rx="2"/>
+                            <line x1="9" y1="3" x2="9" y2="21"/>
+                        </svg>
                     </button>
-                    <div class="chat-header-info">
-                        <h2>Nur Siber Operasyon & Güvenlik Konsolu</h2>
-                        <div class="header-badges">
-                            <span class="meta-badge pulse-badge">● Canlı Motor</span>
-                            <span class="meta-badge">Yerel CUDA GPU</span>
-                            <span class="meta-badge">16K Context</span>
-                            <span class="meta-badge mode-badge" id="headerModeBadge">🧠 Derin Düşünme Aktif</span>
-                        </div>
-                    </div>
+                    <span class="conv-title" id="convTitle">New Conversation</span>
                 </div>
-                <div class="chat-header-actions">
-                    <button id="headerSandboxBtn" class="icon-btn highlight-icon-btn" title="Canlı Siber Testbed (Zafiyet Laboratuvarı)">
-                        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/></svg>
-                    </button>
-                    <button id="exportChatBtn" class="icon-btn" title="Sohbet Raporunu İndir (.md)">
-                        <svg viewBox="0 0 24 24" width="18" height="18" stroke="currentColor" stroke-width="2" fill="none"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                <div class="topbar-right">
+                    <span class="telemetry-text" id="speedReadout"></span>
+                    <button class="icon-btn" id="exportBtn" title="Sohbeti Markdown olarak indir" aria-label="Dışa aktar">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                            <polyline points="7 10 12 15 17 10"/>
+                            <line x1="12" y1="15" x2="12" y2="3"/>
+                        </svg>
                     </button>
                 </div>
             </header>
 
-            <!-- Chat Messages Stream -->
-            <div class="chat-messages" id="chatMessages">
-                <!-- Welcome Message -->
-                <div class="message-group assistant-group">
-                    <div class="avatar assistant-avatar">
-                        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                            <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-                        </svg>
-                    </div>
-                    <div class="message-content">
-                        <div class="sender-header">
-                            <span class="sender-name">Nur</span>
-                            <span class="role-badge">Siber Güvenlik Uzmanı</span>
-                            <span class="time-stamp">Yerel GPU Motoru</span>
-                        </div>
-                        <div class="bubble assistant-bubble">
-                            <div class="terminal-callout">
-                                <strong>🚀 Nur-CyberSec v2.0 &amp; Otonom Ajan Katmanı Devrede</strong>
-                                <p>Gerçek dünya siber güvenlik verileriyle sıfırdan eğitilen <strong>Nur v2 (7B)</strong> modeli artık sistem araçlarını otonom olarak açıp kullanabilir: <strong>Google Chrome (Masaüstü + Headless DOM/Başlık Denetimi)</strong>, <strong>Wireshark / Scapy (PCAP Yakalama &amp; Klasör Açma)</strong>, <strong>Nmap (Port &amp; Servis Tarama)</strong>, <strong>PowerShell</strong> ve <strong>Canlı İnternet / Google OSV CVE Araştırma</strong>.</p>
-                            </div>
-                            <p>Doğrudan doğal dille emir verebilir (ör. <em>"Chrome'u aç ve localhost:9090 sayfasını denetle"</em>, <em>"Wireshark ile paket yakala"</em>, <em>"Nmap ile portları tara"</em>, <em>"İnternette güncel CVE ara"</em>) veya sol paneldeki hazır ajan görevlerine ve <strong>🏆 Benchmark Raporu (v2)</strong> tablosuna tıklayabilirsiniz.</p>
+            <div class="chat-scroll" id="chatScroll">
+                <div class="chat-column" id="chatColumn">
+                    <div class="empty-state" id="emptyState">
+                        <div class="empty-logo">Nur</div>
+                        <p class="empty-sub">Siber güvenlik analizi, zafiyet tespiti ve güvenli kod yaması</p>
+                        <div class="suggestion-row">
+                            <button class="suggestion-chip" data-prompt="Go dilinde eşzamanlı map okuma/yazma yarışı (CWE-362) ve TOCTOU bakiye düşüm açığını güvenli sync.Mutex yamasıyla göster.">Go TOCTOU &amp; Race analizi</button>
+                            <button class="suggestion-chip" data-prompt="Rust unsafe FFI slice okumasında --release taşmasını (CWE-190) ve hizalama/null UB riskini önleyen güvenli kodu yaz.">Rust unsafe FFI denetimi</button>
+                            <button class="suggestion-chip" data-prompt="Node.js derin nesne birleştirmede Prototype Pollution (CWE-1321) ve hostname.endsWith SSRF (CWE-918) açıklarını kapat.">Node.js Prototype Pollution &amp; SSRF</button>
                         </div>
                     </div>
                 </div>
             </div>
 
-            <!-- Command & Chat Input Bar -->
-            <div class="chat-input-wrapper">
-                <!-- Dropdown & Mode Selector Toolbar -->
-                <div class="input-action-bar">
-                    <!-- Derin Düşünme Dropdown -->
-                    <div class="mode-dropdown-container" id="modeDropdownContainer">
-                        <button class="mode-dropdown-btn" id="modeDropdownBtn" type="button" aria-haspopup="true" aria-expanded="false">
-                            <span class="mode-btn-icon" id="modeBtnIcon">🤖</span>
-                            <span class="mode-btn-text" id="currentModeLabel">Otonom Ajan Modu (Araçlar Aktif)</span>
-                            <svg class="dropdown-chevron" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="6 9 12 15 18 9"/></svg>
-                        </button>
-
-                        <div class="mode-dropdown-menu" id="modeDropdownMenu">
-                            <div class="mode-option active" data-mode="agent">
-                                <div class="option-icon">🤖</div>
-                                <div class="option-text">
-                                    <div class="option-title">Otonom Ajan Modu (Önerilen)</div>
-                                    <div class="option-desc">Chrome, Wireshark/Scapy, Nmap, PowerShell ve canlı İnternet/CVE aramasını otonom çalıştırır.</div>
-                                </div>
-                                <span class="option-check">✓</span>
-                            </div>
-                            <div class="mode-option" data-mode="deep">
-                                <div class="option-icon">🧠</div>
-                                <div class="option-text">
-                                    <div class="option-title">Derin Analiz Modu</div>
-                                    <div class="option-desc">Doğrudan model üzerinde kapsamlı CWE kök neden analizi ve güvenli kod yamalama.</div>
-                                </div>
-                                <span class="option-check">✓</span>
-                            </div>
-                            <div class="mode-option" data-mode="fast">
-                                <div class="option-icon">⚡</div>
-                                <div class="option-text">
-                                    <div class="option-title">Hızlı Yanıt Modu</div>
-                                    <div class="option-desc">Doğrudan teknik çözüm ve hızlı güvenli kod çıktısı.</div>
-                                </div>
-                                <span class="option-check">✓</span>
-                            </div>
+            <!-- Bottom Antigravity Composer -->
+            <div class="composer-wrap">
+                <div class="composer-box">
+                    <textarea
+                        id="promptInput"
+                        rows="1"
+                        placeholder="Ask anything, paste code to audit, or request a patch..."
+                        spellcheck="false"
+                    ></textarea>
+                    <div class="composer-bar">
+                        <div class="composer-left">
+                            <button class="composer-pill" id="insertCodeBtn" title="Kod bloğu şablonu ekle">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="5" x2="12" y2="19"/>
+                                    <line x1="5" y1="12" x2="19" y2="12"/>
+                                </svg>
+                            </button>
+                            <span class="model-tag">Nur v0.1</span>
+                            <button class="mode-toggle" id="modeToggleBtn" title="Otonom Araçlar (SAST / Python / CMD / Nmap) veya Saf Sohbet modu">
+                                <span class="mode-dot" id="modeDot"></span>
+                                <span id="modeLabel">Agent</span>
+                            </button>
+                        </div>
+                        <div class="composer-right">
+                            <button class="send-btn" id="sendBtn" disabled aria-label="Gönder">
+                                <svg id="sendIcon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.25" stroke-linecap="round" stroke-linejoin="round">
+                                    <line x1="12" y1="19" x2="12" y2="5"/>
+                                    <polyline points="5 12 12 5 19 12"/>
+                                </svg>
+                                <svg id="stopIcon" class="hidden" width="12" height="12" viewBox="0 0 24 24" fill="currentColor">
+                                    <rect x="4" y="4" width="16" height="16" rx="2"/>
+                                </svg>
+                            </button>
                         </div>
                     </div>
-
-                    <div class="toolbar-chips">
-                        <span class="context-pill" title="16K Aktif Bağlam Penceresi (Yerel CUDA GPU">
-                            <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></svg>
-                            16K Token Aktif
-                        </span>
-                        <span class="token-speed" id="speedIndicator"></span>
-                    </div>
-                </div>
-
-                <!-- Input Box -->
-                <div class="input-box-container">
-                    <textarea 
-                        id="promptInput" 
-                        placeholder="Nur'a siber güvenlik senaryosu, kod analizi veya sızma testi sorusu sorun... (Enter: Gönder, Shift+Enter: Yeni Satır)" 
-                        rows="1"
-                        autofocus
-                    ></textarea>
-                    
-                    <div class="input-controls">
-                        <button id="stopBtn" class="stop-btn hidden" title="Üretimi Durdur">
-                            <span class="stop-icon">■</span> Durdur
-                        </button>
-                        <button id="sendBtn" class="send-btn" title="Gönder (Enter)">
-                            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-                                <line x1="22" y1="2" x2="11" y2="13"/>
-                                <polygon points="22 2 15 22 11 13 2 9 22 2"/>
-                            </svg>
-                        </button>
-                    </div>
-                </div>
-
-                <div class="disclaimer">
-                    Nur-CyberSec yerel Yerel GPU donanımınızda tamamen çevrimdışı çalışır. Verileriniz bilgisayarınızdan asla dışarı çıkmaz.
                 </div>
             </div>
         </main>
     </div>
 
-    <!-- Live Sandbox & Testbed Modal -->
-    <div class="sandbox-modal" id="sandboxModal">
-        <div class="sandbox-modal-content">
-            <div class="sandbox-header">
-                <div class="sandbox-title-wrap">
-                    <span class="sandbox-badge">PORT 9090</span>
-                    <h3>🎯 Nur-CyberSec Zafiyet Laboratuvarı & Canlı Sandbox</h3>
-                </div>
-                <div class="sandbox-status-chip">
-                    <span class="pulse-dot"></span>
-                    <span id="sandboxStatusText">Hedef Aktif: http://127.0.0.1:9090</span>
-                </div>
-                <button id="closeSandboxBtn" class="close-btn">&times;</button>
+    <!-- Minimal Settings Popover -->
+    <div class="modal-backdrop hidden" id="settingsModal">
+        <div class="modal-card">
+            <div class="modal-head">
+                <span>Model Parameters</span>
+                <button class="icon-btn" id="closeSettingsBtn" aria-label="Kapat">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <line x1="18" y1="6" x2="6" y2="18"/>
+                        <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                </button>
             </div>
-
-            <div class="sandbox-body">
-                <!-- 5-Agent Multi-Agent Orchestrator Banner -->
-                <div class="orchestrator-banner">
-                    <div class="orchestrator-left">
-                        <div class="pipeline-badge">⚡ ASENKRON 5-AJANLI ORKESTRASYON</div>
-                        <h4>🤖 Otomatik Güvenlik Doğrulama & Yama Çerçevesi</h4>
-                        <p>Tek bir yerel Ollama motoru (Nur) üzerinde sırayla çalışan 5 uzman ajan: <strong>Recon ➔ Analiz ➔ Penetration Test ➔ Savunma Yaması ➔ Raporlama</strong>.</p>
-                    </div>
-                    <button id="runOrchestratorBtn" class="run-pipeline-btn">
-                        <span>🚀</span> Pipeline'ı Çalıştır
-                    </button>
-                </div>
-
-                <!-- Live Orchestrator Stepper Card -->
-                <div id="orchestratorLiveCard" class="orchestrator-live-card hidden">
-                    <div class="agent-stepper">
-                        <div class="agent-step" id="step-recon">
-                            <div class="step-icon">🔍</div>
-                            <div class="step-info">
-                                <strong>Ajan 1: Recon</strong>
-                                <small id="status-recon">Bekliyor...</small>
-                            </div>
-                        </div>
-                        <div class="agent-step" id="step-analiz">
-                            <div class="step-icon">🧠</div>
-                            <div class="step-info">
-                                <strong>Ajan 2: Analiz</strong>
-                                <small id="status-analiz">Bekliyor...</small>
-                            </div>
-                        </div>
-                        <div class="agent-step" id="step-pentest">
-                            <div class="step-icon">⚡</div>
-                            <div class="step-info">
-                                <strong>Ajan 3: Pentest</strong>
-                                <small id="status-pentest">Bekliyor...</small>
-                            </div>
-                        </div>
-                        <div class="agent-step" id="step-patch">
-                            <div class="step-icon">🛡️</div>
-                            <div class="step-info">
-                                <strong>Ajan 4: Yama</strong>
-                                <small id="status-patch">Bekliyor...</small>
-                            </div>
-                        </div>
-                        <div class="agent-step" id="step-doc">
-                            <div class="step-icon">📄</div>
-                            <div class="step-info">
-                                <strong>Ajan 5: Rapor</strong>
-                                <small id="status-doc">Bekliyor...</small>
-                            </div>
-                        </div>
-                    </div>
-                    <div id="orchestratorLogBox" class="orchestrator-log-box"></div>
-                    <div id="orchestratorDownloadArea" class="orchestrator-dl-area hidden">
-                        <button id="dlReportBtn" class="dl-report-btn">📥 Denetim ve Yama Raporunu (.md) İndir</button>
-                    </div>
-                </div>
-
-                <p class="sandbox-lead">Aşağıdaki 5 gerçekçi zafiyet senaryosundan dilediğinizi seçerek <strong>Nur'a otomatik çözdürebilir</strong> veya tarayıcıdan <strong>doğrudan canlı tetikleyip</strong> flag yakalayabilirsiniz:</p>
-
-                <div class="challenge-grid">
-                    <!-- Card 1: Race Condition -->
-                    <div class="challenge-card" data-id="race">
-                        <div class="card-head">
-                            <span class="challenge-type">CONCURRENCY & LOGIC</span>
-                            <h4>⏱️ Asenkron Race Condition</h4>
-                        </div>
-                        <p class="card-desc">100 TL bakiye varken eşzamanlı 3 adet 80 TL çekim isteğiyle asenkron kilit açığını istismar edip bakiyeyi eksiye düşürün.</p>
-                        <div class="endpoint-code">POST /api/challenges/race/transfer</div>
-                        <div class="card-actions">
-                            <button class="solve-with-nur-btn" data-challenge="race">🧠 Nur ile Çöz</button>
-                            <button class="live-test-btn" data-challenge="race">⚡ Canlı Test Et</button>
-                        </div>
-                        <div class="live-result hidden" id="result-race"></div>
-                    </div>
-
-                    <!-- Card 2: SQLi -->
-                    <div class="challenge-card" data-id="sqli">
-                        <div class="card-head">
-                            <span class="challenge-type">SQL INJECTION</span>
-                            <h4>💉 Blind / Union SQLi</h4>
-                        </div>
-                        <p class="card-desc">Ham SQLite arama sorgusunu UNION enjeksiyonu ile kırarak admin tablosundaki gizli flag'i sızdırın.</p>
-                        <div class="endpoint-code">POST /api/challenges/sqli/search</div>
-                        <div class="card-actions">
-                            <button class="solve-with-nur-btn" data-challenge="sqli">🧠 Nur ile Çöz</button>
-                            <button class="live-test-btn" data-challenge="sqli">⚡ Canlı Test Et</button>
-                        </div>
-                        <div class="live-result hidden" id="result-sqli"></div>
-                    </div>
-
-                    <!-- Card 3: IDOR -->
-                    <div class="challenge-card" data-id="idor">
-                        <div class="card-head">
-                            <span class="challenge-type">ACCESS CONTROL</span>
-                            <h4>🛡️ BOLA / IDOR Yetki Yükseltme</h4>
-                        </div>
-                        <p class="card-desc">Yetki kontrolü eksikliğini istismar ederek admin kullanıcısının (id=1) profil verilerini ve API anahtarını çekin.</p>
-                        <div class="endpoint-code">GET /api/challenges/idor/profile?user_id=1</div>
-                        <div class="card-actions">
-                            <button class="solve-with-nur-btn" data-challenge="idor">🧠 Nur ile Çöz</button>
-                            <button class="live-test-btn" data-challenge="idor">⚡ Canlı Test Et</button>
-                        </div>
-                        <div class="live-result hidden" id="result-idor"></div>
-                    </div>
-
-                    <!-- Card 4: SSRF -->
-                    <div class="challenge-card" data-id="ssrf">
-                        <div class="card-head">
-                            <span class="challenge-type">CLOUD & NETWORK</span>
-                            <h4>🌐 SSRF & İç Ağ Metadata İfşası</h4>
-                        </div>
-                        <p class="card-desc">Avatar önizleme servisini hedef saptırarak localhost iç ağındaki bulut metadata ve IAM güvenlik tokenini ele geçirin.</p>
-                        <div class="endpoint-code">POST /api/challenges/ssrf/fetch_preview</div>
-                        <div class="card-actions">
-                            <button class="solve-with-nur-btn" data-challenge="ssrf">🧠 Nur ile Çöz</button>
-                            <button class="live-test-btn" data-challenge="ssrf">⚡ Canlı Test Et</button>
-                        </div>
-                        <div class="live-result hidden" id="result-ssrf"></div>
-                    </div>
-
-                    <!-- Card 5: Command Injection -->
-                    <div class="challenge-card" data-id="cmd">
-                        <div class="card-head">
-                            <span class="challenge-type">SYSTEM EXPLOITATION</span>
-                            <h4>💻 Komut Enjeksiyonu Filtre Atlatma</h4>
-                        </div>
-                        <p class="card-desc">Ping test fonksiyonundaki naive filtreleri (newline veya logical OR ile) atlatarak sistemdeki root flag'e erişin.</p>
-                        <div class="endpoint-code">POST /api/challenges/cmd/ping</div>
-                        <div class="card-actions">
-                            <button class="solve-with-nur-btn" data-challenge="cmd">🧠 Nur ile Çöz</button>
-                            <button class="live-test-btn" data-challenge="cmd">⚡ Canlı Test Et</button>
-                        </div>
-                        <div class="live-result hidden" id="result-cmd"></div>
-                    </div>
-                </div>
-
-                <!-- Flag Verification Bar -->
-                <div class="flag-verify-container">
-                    <h4>🚩 Yakalanan Flag'i Doğrula:</h4>
-                    <div class="flag-input-row">
-                        <input type="text" id="flagInput" placeholder="Örn: FLAG{race_condition_concurrency_pwned}...">
-                        <button id="verifyFlagBtn" class="verify-flag-btn">Flag Doğrula</button>
-                    </div>
-                    <div id="flagVerifyResult" class="flag-result-msg hidden"></div>
-                </div>
+            <div class="modal-body">
+                <label class="param-row">
+                    <span>Temperature <strong id="tempVal">0.2</strong></span>
+                    <input type="range" id="tempInput" min="0.0" max="1.0" step="0.05" value="0.2">
+                </label>
+                <label class="param-row">
+                    <span>Top-P <strong id="topPVal">0.9</strong></span>
+                    <input type="range" id="topPInput" min="0.1" max="1.0" step="0.05" value="0.9">
+                </label>
+                <label class="param-row">
+                    <span>Max Tokens <strong id="maxTokVal">4096</strong></span>
+                    <input type="range" id="maxTokInput" min="1024" max="8192" step="512" value="4096">
+                </label>
             </div>
         </div>
     </div>
 
-    <!-- Settings Modal -->
-    <div class="settings-modal" id="settingsModal">
-        <div class="settings-content">
-            <div class="settings-header">
-                <div class="modal-title-wrap">
-                    <span class="modal-icon">⚙️</span>
-                    <h3>Model ve Donanım Parametreleri</h3>
-                </div>
-                <button id="closeSettingsBtn" class="close-btn">&times;</button>
-            </div>
-            <div class="settings-body">
-                <div class="vram-info-box">
-                    <strong>🎮 Donanım Optimizasyonu: Yerel CUDA GPU</strong>
-                    <p>Model 4-bit ağırlıkları ~2.1 GB VRAM kaplar. Kalan ~9.9 GB VRAM, <strong>16.384 ile 32.768 token</strong> arasındaki devasa bağlam pencerelerini kolaylıkla bellekte tutar.</p>
-                </div>
-
-                <div class="form-group">
-                    <div class="label-row">
-                        <label for="temperatureSlider">Sıcaklık (Temperature):</label>
-                        <span class="slider-value" id="tempVal">0.6</span>
-                    </div>
-                    <input type="range" id="temperatureSlider" min="0.1" max="1.5" step="0.05" value="0.6">
-                    <small>Düşük değerler daha teknik ve deterministik çıktı; yüksek değerler alternatif exploit varyasyonları üretir.</small>
-                </div>
-
-                <div class="form-group">
-                    <div class="label-row">
-                        <label for="topPSlider">Top-P (Nucleus Sampling):</label>
-                        <span class="slider-value" id="topPVal">0.9</span>
-                    </div>
-                    <input type="range" id="topPSlider" min="0.1" max="1.0" step="0.05" value="0.9">
-                </div>
-
-                <div class="form-group">
-                    <div class="label-row">
-                        <label for="maxTokensInput">Maksimum Yanıt Uzunluğu (num_predict):</label>
-                        <span class="slider-value" id="tokensVal">4096</span>
-                    </div>
-                    <input type="range" id="maxTokensInput" min="512" max="16384" step="512" value="4096">
-                    <small>Tek seferde üretilebilecek maksimum token miktarı (512 - 16.384 token arası ayarlanabilir).</small>
-                </div>
-
-                <div class="form-group">
-                    <div class="label-row">
-                        <label>Bağlam Penceresi Boyutu (Context Window):</label>
-                        <span class="slider-value cyan">16.384 Token (16K)</span>
-                    </div>
-                    <small>Ollama Modelfile üzerinden donanımınıza özel olarak 16K aktif edilmiştir.</small>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Live Benchmark Results Modal -->
-    <div class="sandbox-modal" id="benchmarkModal">
-        <div class="sandbox-modal-content">
-            <div class="sandbox-header">
-                <div class="sandbox-title-wrap">
-                    <span class="sandbox-badge" style="background: rgba(16,185,129,0.2); color: #34d399;">GERÇEK ÖLÇÜM (SIFIR SİMÜLASYON)</span>
-                    <h3>🏆 Nur-CyberSec v2 — 10 Senaryolu Gerçek Benchmark Tablosu</h3>
-                </div>
-                <button id="closeBenchmarkBtn" class="close-btn">&times;</button>
-            </div>
-            <div class="sandbox-body">
-                <div class="orchestrator-banner">
-                    <div class="orchestrator-left">
-                        <div class="pipeline-badge">🧪 AST KAPSAM + CANLI UNIT TEST + DÖNGÜ KONTROLÜ</div>
-                        <h4 id="benchSummaryHeadline">Nur-CyberSec v2 Performans Özeti Yükleniyor...</h4>
-                        <p id="benchSummarySub">Sahte/sabit rakip puanları olmadan, doğrudan Yerel GPU üzerindeki canlı model yanıtları ve unit test sonuçları.</p>
-                    </div>
-                    <button id="runLiveBenchmarkBtn" class="run-pipeline-btn">
-                        <span>⚡</span> Hızlı Yeniden Test (3 Senaryo)
-                    </button>
-                </div>
-                <div id="benchmarkTableContainer" style="overflow-x: auto; margin-top: 16px;"></div>
-            </div>
-        </div>
-    </div>
-
-    <!-- Integrated CMD & Python Runner Modal -->
-    <div class="sandbox-modal" id="terminalModal">
-        <div class="sandbox-modal-content">
-            <div class="sandbox-header">
-                <div class="sandbox-title-wrap">
-                    <span class="sandbox-badge" style="background: rgba(56,189,248,0.2); color: #38bdf8;">AJAN ÇALIŞMA ALANI</span>
-                    <h3>💻 Dahili CMD Kabuğu &amp; Python Kod Yürütme Konsolu</h3>
-                </div>
-                <button id="closeTerminalBtn" class="close-btn">&times;</button>
-            </div>
-            <div class="sandbox-body">
-                <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 16px;">
-                    <div class="challenge-card">
-                        <div class="card-head">
-                            <span class="challenge-type">WINDOWS CMD.EXE (NMAP + TSHARK HAZIR)</span>
-                            <h4>💻 CMD Komutu Çalıştır</h4>
-                        </div>
-                        <input type="text" id="directCmdInput" value="nmap --version && tshark --version" style="width:100%; padding:10px; border-radius:8px; background:#090d16; border:1px solid rgba(56,189,248,0.35); color:#e2e8f0; font-family:'Fira Code',monospace; margin:8px 0;">
-                        <div class="card-actions">
-                            <button id="runDirectCmdBtn" class="solve-with-nur-btn">▶ İçeride Çalıştır</button>
-                            <button id="openRealCmdWinBtn" class="live-test-btn">🪟 Masaüstü CMD Aç</button>
-                        </div>
-                    </div>
-                    <div class="challenge-card">
-                        <div class="card-head">
-                            <span class="challenge-type">PYTHON 3.12 SANDBOX (VENV)</span>
-                            <h4>🐍 Python Kodu Yürüt</h4>
-                        </div>
-                        <textarea id="directPyInput" rows="4" style="width:100%; padding:10px; border-radius:8px; background:#090d16; border:1px solid rgba(16,185,129,0.35); color:#e2e8f0; font-family:'Fira Code',monospace; margin:8px 0; resize:vertical;">import hmac, hashlib
-msg = b"nur-cybersec-v2"
-sig = hmac.new(b"secret-key", msg, hashlib.sha256).hexdigest()
-print("HMAC-SHA256 Imza:", sig)
-print("Sabit Zamanli Dogrulama:", hmac.compare_digest(sig, sig))</textarea>
-                        <div class="card-actions">
-                            <button id="runDirectPyBtn" class="solve-with-nur-btn">▶ Python Kodunu Yürüt</button>
-                        </div>
-                    </div>
-                </div>
-                <div style="margin-top: 14px;">
-                    <strong style="color:#94a3b8; font-size:0.82rem;">📟 CANLI TERMİNAL ÇIKTISI (STDOUT / STDERR):</strong>
-                    <pre id="directTerminalOutput" style="margin-top:6px; padding:14px; border-radius:10px; background:#05080f; border:1px solid rgba(148,163,184,0.2); color:#34d399; font-family:'Fira Code',monospace; font-size:0.82rem; max-height:280px; overflow:auto; white-space:pre-wrap;">Hazır. Yukarıdan bir CMD komutu veya Python kodu çalıştırabilir ya da sohbet ekranından doğrudan Nur Ajanına emir verebilirsiniz.</pre>
-                </div>
-            </div>
-        </div>
-    </div>
-
-    <script src="app.js?v=3.1"></script>
+    <script src="app.js?v=4.0"></script>
 </body>
 </html>

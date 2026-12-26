@@ -52,13 +52,7 @@ def load_lora_pairs(adapter_safetensors_path: Path) -> dict:
 
 
 def choose_matmul_device() -> torch.device:
-    if torch.cuda.is_available():
-        try:
-            free_b, _ = torch.cuda.mem_get_info(0)
-            if free_b > int(1.8 * (1024**3)):
-                return torch.device("cuda:0")
-        except Exception:
-            pass
+    # Always merge on CPU (~8s/shard) so local GPU VRAM stays 100% free for live Nur v0.1 Ollama inference!
     return torch.device("cpu")
 
 
@@ -193,30 +187,69 @@ def main():
         print(f"  [{idx}/4] Downloaded {shard_name} ({base_shard_p.stat().st_size / (1024**3):.2f} GB) in {time.time()-t0:.1f}s. Merging LoRA r=64 in FP32 -> 16-bit BF16...", flush=True)
 
         t_m0 = time.time()
-        merged_tensors = {}
+        out_shard_p = TMP_MERGED_DIR / shard_name
         shard_merged_cnt = 0
+        import json as _json, struct as _struct, math as _math
+
+        dtype_map = {
+            torch.bfloat16: ("BF16", 2),
+            torch.float16: ("F16", 2),
+            torch.float32: ("F32", 4),
+            torch.int64: ("I64", 8),
+            torch.int32: ("I32", 4),
+            torch.uint8: ("U8", 1),
+            torch.bool: ("BOOL", 1),
+        }
+
         with safe_open(str(base_shard_p), framework="pt", device="cpu") as f:
-            for k in f.keys():
-                w = f.get_tensor(k)
-                if k in lora_pairs:
-                    pair = lora_pairs[k]
-                    A = pair["A"].to(dev, dtype=torch.float32)
-                    B = pair["B"].to(dev, dtype=torch.float32)
-                    w_fp32 = w.to(dev, dtype=torch.float32)
-                    w_fp32.addmm_(B, A, beta=1.0, alpha=LORA_SCALE)
-                    merged_tensors[k] = w_fp32.to(dtype=torch.bfloat16).cpu()
-                    del w_fp32, A, B
-                    shard_merged_cnt += 1
-                else:
-                    merged_tensors[k] = w.to(dtype=torch.bfloat16) if w.is_floating_point() else w
+            keys = list(f.keys())
+            header = {"__metadata__": {"format": "pt"}}
+            offset = 0
+            key_specs = []
+            for k in keys:
+                sl = f.get_slice(k)
+                shape = list(sl.get_shape())
+                dt_str = sl.get_dtype()
+                # All floating weights are output in 16-bit BF16
+                out_st_dtype = "BF16" if dt_str in ("BF16", "F16", "F32") else dt_str
+                ebytes = 2 if out_st_dtype in ("BF16", "F16") else (4 if out_st_dtype in ("F32", "I32") else (8 if out_st_dtype == "I64" else 1))
+                nbytes = int(_math.prod(shape)) * ebytes
+                header[k] = {"dtype": out_st_dtype, "shape": shape, "data_offsets": [offset, offset + nbytes]}
+                key_specs.append((k, out_st_dtype, nbytes))
+                offset += nbytes
+
+            hdr_bytes = _json.dumps(header, separators=(",", ":")).encode("utf-8")
+            pad_len = (8 - (len(hdr_bytes) % 8)) % 8
+            if pad_len:
+                hdr_bytes += b" " * pad_len
+
+            with open(out_shard_p, "wb") as out_f:
+                out_f.write(_struct.pack("<Q", len(hdr_bytes)))
+                out_f.write(hdr_bytes)
+                for k, out_st_dtype, expected_nbytes in key_specs:
+                    w = f.get_tensor(k)
+                    if k in lora_pairs:
+                        pair = lora_pairs[k]
+                        A = pair["A"].to(dev, dtype=torch.float32)
+                        B = pair["B"].to(dev, dtype=torch.float32)
+                        w_fp32 = w.to(dev, dtype=torch.float32)
+                        w_fp32.addmm_(B, A, beta=1.0, alpha=LORA_SCALE)
+                        t_out = w_fp32.to(dtype=torch.bfloat16).cpu().contiguous()
+                        del w_fp32, A, B
+                        shard_merged_cnt += 1
+                    else:
+                        t_out = (w.to(dtype=torch.bfloat16) if w.is_floating_point() else w).contiguous()
+                    raw_bytes = t_out.view(torch.uint8).numpy().tobytes()
+                    assert len(raw_bytes) == expected_nbytes, f"Byte size mismatch on {k}: {len(raw_bytes)} != {expected_nbytes}"
+                    out_f.write(raw_bytes)
+                    del w, t_out, raw_bytes
+
+        # Sanity-verify header & tensor readability via safetensors.safe_open
+        with safe_open(str(out_shard_p), framework="pt", device="cpu") as vf:
+            assert len(list(vf.keys())) == len(keys), "Safetensors verification key count mismatch!"
 
         total_merged_modules += shard_merged_cnt
-        out_shard_p = TMP_MERGED_DIR / shard_name
-        save_file(merged_tensors, str(out_shard_p), metadata={"format": "pt"})
-        del merged_tensors
         gc.collect()
-        if dev.type == "cuda":
-            torch.cuda.empty_cache()
 
         # Delete temporary base shard right away to minimize disk usage
         shutil.rmtree(TMP_BASE_DIR, ignore_errors=True)

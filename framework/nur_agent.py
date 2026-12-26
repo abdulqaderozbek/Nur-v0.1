@@ -268,81 +268,12 @@ class NurAutonomousAgent:
         is_followup: bool = False,
         full_context_text: str = "",
     ) -> List[Dict[str, Any]]:
-        """Fast /no_think tool planner combined with deterministic guardrails."""
+        """Instant sub-millisecond deterministic tool router (zero 20s LLM pre-stall)."""
         low = user_text.lower().strip()
-        quick_skip = ("sen kimsin", "adın ne", "merhaba", "selam", "who are you", "sen qwen misin", "kendini tanıt")
-        if len(low) < 45 and any(k in low for k in quick_skip):
+        quick_skip = ("sen kimsin", "adın ne", "merhaba", "selam", "who are you", "sen qwen misin", "sen deepseek misin", "gerçek adın", "kendini tanıt")
+        if any(k in low for k in quick_skip):
             return []
-
-        fallback = self._fallback_intent_tools(user_text, is_followup=is_followup, full_context_text=full_context_text)
-        fallback_names = {ft["name"]: ft for ft in fallback}
-
-        if "sast_code_audit" in fallback_names or "python_exec" in fallback_names:
-            return fallback
-        if is_followup and not fallback:
-            return []
-
-        payload = {
-            "model": self.model,
-            "prompt": f"<｜begin▁of▁sentence｜>{TOOL_CATALOG_PROMPT}<｜User｜>{user_text}<｜Assistant｜><think>\n</think>\n\n",
-            "raw": True,
-            "stream": False,
-            "options": {
-                "temperature": 0.1,
-                "num_ctx": 4096,
-                "num_predict": 220,
-                "stop": ["<｜end▁of▁sentence｜>", "<｜User｜>"],
-            },
-        }
-
-        llm_tools: List[Dict[str, Any]] = []
-        try:
-            async with session.post(f"{self.ollama_url}/api/generate", json=payload, timeout=aiohttp.ClientTimeout(total=20)) as resp:
-                if resp.status == 200:
-                    data = await resp.json()
-                    raw = strip_think_tags(data.get("response", ""))
-                    s, e = raw.find("{"), raw.rfind("}")
-                    if s != -1 and e > s:
-                        parsed = json.loads(raw[s : e + 1])
-                        if isinstance(parsed.get("tools"), list):
-                            for item in parsed["tools"][:4]:
-                                if isinstance(item, dict) and item.get("name") in TOOL_LABELS:
-                                    llm_tools.append({
-                                        "name": item["name"],
-                                        "args": item.get("args") if isinstance(item.get("args"), dict) else {},
-                                    })
-        except Exception:
-            pass
-
-        if "chrome_open" in fallback_names:
-            for lt in llm_tools:
-                if lt["name"] in ("chrome_inspect", "web_security_audit"):
-                    lt["name"] = "chrome_open"
-                    if not lt["args"].get("url"):
-                        lt["args"]["url"] = fallback_names["chrome_open"]["args"]["url"]
-        elif "web_security_audit" in fallback_names:
-            for lt in llm_tools:
-                if lt["name"] == "chrome_inspect":
-                    lt["name"] = "web_security_audit"
-                    if not lt["args"].get("url"):
-                        lt["args"]["url"] = fallback_names["web_security_audit"]["args"]["url"]
-
-        merged = []
-        seen_names = set()
-        for t in llm_tools + fallback:
-            tname = t["name"]
-            if tname in ("chrome_inspect", "web_security_audit") and "chrome_open" in seen_names:
-                continue
-            if tname == "chrome_inspect" and "web_security_audit" in seen_names:
-                continue
-            if tname == "chrome_open":
-                merged = [m for m in merged if m["name"] not in ("chrome_inspect", "web_security_audit")]
-                seen_names.discard("chrome_inspect")
-                seen_names.discard("web_security_audit")
-            if tname not in seen_names:
-                seen_names.add(tname)
-                merged.append(t)
-        return merged[:4]
+        return self._fallback_intent_tools(user_text, is_followup=is_followup, full_context_text=full_context_text)[:4]
 
     async def _synthesize_executable_python(
         self,
@@ -706,7 +637,6 @@ class NurAutonomousAgent:
 
             telemetry_prefix = ""
             if tool_observations:
-                telemetry_prefix = self._format_live_telemetry(tool_observations)
                 obs_json = json.dumps(tool_observations, ensure_ascii=False, indent=2)[:7000]
                 augmented_last = (
                     f"{user_msg}{critique_note}\n\n"
