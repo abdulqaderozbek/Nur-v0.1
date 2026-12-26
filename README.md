@@ -25,14 +25,14 @@
 ```text
 Nur-v0.1/
 ├── framework/                        # Otonom Ajan, SAST Motoru & Araç Yürütme Katmanı
-│   ├── nur_agent.py                  # Doğal <think> akışı + SAST + Python 3.12 + CMD + Nmap + TShark + OSV
+│   ├── nur_agent.py                  # Doğal <think> akışı + sade Türkçe yanıt + SAST + Python 3.12 + Nmap + OSV
 │   ├── sast_engine.py                # Çok-dilli Statik Kod Güvenlik Analizi + MITRE CWE doğrulayıcı
-│   ├── tool_access.py                # Chrome 5-katmanlı pasif denetim, Wireshark/TShark, Nmap, OSV API
+│   ├── tool_access.py                # Web sitesi güvenlik kontrolü, Wireshark/TShark, Nmap, OSV API
 │   └── security_framework.py         # Birleşik güvenlik denetim çerçevesi
-├── web/                              # Gerçek Zamanlı Web Konsolu Arayüzü (http://localhost:8080)
-│   ├── index.html                    # Canlı <think> muhakeme kutusu, araç telemetrisi ve benchmark paneli
-│   ├── app.js                        # NDJSON canlı akış istemcisi
-│   └── style.css                     # Siber güvenlik konsol teması
+├── web/                              # Sade, Kullanıcı Dostu Web Sohbet Arayüzü (http://localhost:8080)
+│   ├── index.html                    # Karmaşadan arındırılmış Antigravity tarzı Türkçe sohbet ekranı
+│   ├── app.js                        # Kapalı düşünme satırı ve temiz Markdown akış istemcisi
+│   └── style.css                     # Göz yormayan minimal koyu tema
 ├── colab_pipeline/                   # Uçtan Uca 16-Bit BF16 Eğitim, GGUF Dönüşüm & Doğrulama Boru Hattı
 │   ├── 02_build_55k_r1_dataset.py    # %100 <think> veri derleme & 2-geçişli SHA-1 tekilleştirme (37,353 örnek)
 │   ├── 03_train_bf16_h100.py         # FastFlashSDP + aktif lm_head BF16 LoRA r=64 eğitimi (1.5 Epoch / 864 adım)
