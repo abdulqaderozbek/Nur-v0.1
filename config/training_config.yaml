@@ -1,0 +1,65 @@
+# ============================================================
+# Nur-CyberSec v2 — %100 Gerçek Dünya QLoRA Konfigürasyonu
+# Donanım: NVIDIA RTX 3060 12GB | 16GB RAM
+# Temel Model: unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
+# Veri Seti: 9,664 Gerçek Dünya (MITRE CWE, ETH SVEN, CIRCL, OSV, OWASP, CISA) + Güçlü Nur Kimliği
+# ============================================================
+
+model:
+  base_model: "unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit"
+  max_seq_length: 2048
+  dtype: null
+  load_in_4bit: true
+
+lora:
+  r: 16
+  lora_alpha: 32
+  target_modules:
+    - "q_proj"
+    - "k_proj"
+    - "v_proj"
+    - "o_proj"
+    - "gate_proj"
+    - "up_proj"
+    - "down_proj"
+  lora_dropout: 0.0
+  bias: "none"
+  use_gradient_checkpointing: "unsloth"
+  use_rslora: false
+  loftq_config: null
+
+training:
+  per_device_train_batch_size: 2
+  gradient_accumulation_steps: 4        # Efektif batch = 8 (~1,223 adım / epoch)
+  num_train_epochs: 1.0                 # ~1,223 adım (~4.5 saat — gece boyu ideal süre ve sıfır overfitting)
+  max_steps: -1
+  max_training_hours: 9.0
+  learning_rate: 1.5e-4                 # Instruct model için koruyucu optimal LR
+  lr_scheduler_type: "cosine"
+  warmup_ratio: 0.04
+  weight_decay: 0.01
+  packing: false                        # KRİTİK: EOS (<|im_end|>) bozulmasını ve döngüyü önlemek için KAPALI
+  train_on_responses_only: true         # Yalnızca asistan cevabı ve <|im_end|> üzerinde kayıp hesaplanır
+  dataset_num_proc: 1                   # Windows multiprocessing kararlılığı için 1
+  optim: "paged_adamw_8bit"
+  logging_steps: 10
+  eval_steps: 200
+  save_strategy: "steps"
+  save_steps: 200
+  save_total_limit: 2
+  output_dir: "./outputs/checkpoints_v2"
+  seed: 3407
+
+identity:
+  model_name: "Nur-CyberSec"
+  display_name: "Nur"
+  system_prompt: |
+    Sen Nur adında, siber güvenlik, kaynak kodu zafiyet analizi (CWE/CVE) ve güvenli yazılım geliştirme alanında uzmanlaşmış bir yapay zeka modelisin.
+    Sorulan dilde net, doğru CWE/CVE sınıflandırmalarıyla ve tüm import/değişken tanımları eksiksiz, doğrudan çalıştırılabilir güvenli kod yamalarıyla yanıt verirsin.
+
+export:
+  merge_adapter: true
+  gguf_quantizations:
+    - "q4_k_m"
+  output_dir: "./outputs"
+  push_to_hub: false

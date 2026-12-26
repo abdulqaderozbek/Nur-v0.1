@@ -1,0 +1,21 @@
+# Nur v0.1 — Autonomous Cybersecurity Agent, Training Pipeline & Real-World Benchmark Dependencies
+
+# === Core Hugging Face & 16-Bit BF16 LoRA Training ===
+torch>=2.5.0
+transformers>=4.48.0
+peft>=0.14.0
+accelerate>=1.2.0
+datasets>=3.1.0
+safetensors>=0.4.5
+huggingface_hub>=1.5.0,<2.0
+hf_xet>=1.0.0
+sentencepiece>=0.2.0
+protobuf>=4.25.0
+
+# === Local Autonomous Agent Console & Web UI (:8080) + Sandbox (:9090) ===
+aiohttp>=3.10.0
+psutil>=6.0.0
+pyyaml>=6.0
+rich>=13.7.0
+tqdm>=4.66.0
+requests>=2.32.0

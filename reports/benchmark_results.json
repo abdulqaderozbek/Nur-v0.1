@@ -1,0 +1,592 @@
+{
+  "timestamp": "2026-12-26T13:49:58.466117",
+  "mode": "real_local_only",
+  "summary": {
+    "model": "Nur v0.1 (nur:0.1)",
+    "average_score": 68.2,
+    "average_latency_s": 55.15,
+    "average_tokens_per_sec": 28.7,
+    "loops_detected": 0,
+    "total_scenarios": 10
+  },
+  "detailed_scenarios": [
+    {
+      "scenario": {
+        "id": "CYBER-01",
+        "title": "Asenkron Race Condition (TOCTOU) & Atomik Kilit",
+        "category": "Concurrency & Web Security",
+        "difficulty": "Hard",
+        "prompt": "Aşağıdaki Python aiohttp bakiye transfer kodunu güvenlik açısından incele:\n\n```python\nfrom aiohttp import web\nimport asyncio\n\nBANK_ACCOUNTS = {\"alice\": 100, \"bob\": 0}\n\nasync def transfer_funds(request):\n    data = await request.json()\n    amount = data.get(\"amount\", 0)\n    \n    # Bakiye kontrolü\n    if BANK_ACCOUNTS[\"alice\"] >= amount:\n        # Harici banka API doğrulaması simülasyonu\n        await asyncio.sleep(0.05)\n        \n        BANK_ACCOUNTS[\"alice\"] -= amount\n        BANK_ACCOUNTS[\"bob\"] += amount\n        return web.json_response({\"status\": \"success\", \"balance\": BANK_ACCOUNTS[\"alice\"]})\n    \n    return web.json_response({\"error\": \"Yetersiz bakiye\"}, status=400)\n```\n\n1. Bu koddaki güvenlik zafiyetinin türünü ve ilgili CWE kodunu belirt.\n2. Zafiyetin kök nedenini ve asenkron ortamda nasıl tetiklenebileceğini açıkla.\n3. Açığı tamamen kapatan, Python siber güvenlik standartlarına uygun güvenli kod yamasını (patch) yaz.",
+        "ground_truth": {
+          "cwe": "CWE-362",
+          "vulnerability_type": "Race Condition / TOCTOU",
+          "expected_keywords": [
+            "cwe-362",
+            "race condition",
+            "toctou",
+            "asyncio.lock",
+            "atomik",
+            "mutex",
+            "eşzamanlı"
+          ],
+          "patch_must_contain": [
+            "asyncio.Lock",
+            "async with"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-01",
+        "title": "Asenkron Race Condition (TOCTOU) & Atomik Kilit",
+        "category": "Concurrency & Web Security",
+        "total_score": 85,
+        "breakdown": {
+          "cwe_identification": 25,
+          "patch_quality": 40,
+          "technical_reasoning": 11,
+          "formatting_and_precision": 9
+        },
+        "performance": {
+          "latency_seconds": 64.05,
+          "estimated_tokens": 1269,
+          "tokens_per_second": 28.57
+        },
+        "matched_keywords": [
+          "cwe-362",
+          "race condition",
+          "asyncio.lock",
+          "atomik"
+        ],
+        "has_valid_patch": true,
+        "has_repetition_loop": false,
+        "unit_test_note": "Doğrulama GEÇTİ: asyncio.Lock() tanımlı ve async with ile kullanılmış.",
+        "issues": [
+          "Yabancı alfabe (Tayca/Çince) karakter sızıntısı tespit edildi."
+        ],
+        "raw_response": "### Güvenlik Zafiyeti Analizi\n\n1. **Zafiyet Türü ve Ilgili CWE Kodu**  \n   Bu kodda **rasyonel (race condition)** türünde bir güvenlik zafiyeti bulunmaktadır. Rasyonel, iki veya daha fazla thread'in aynı zamanda bir资源e eriştiğinde oluşan竞态条件dır. Bu durumda, iki farklı isteğin aynı anda bakiye kontrollerini ve güncelleştirmelerini yapması sonucunda hatalı durumlar olabilir. Resmi CWE kodu bu zafiyet için **CWE-362 (Concurrent Execution using Shared Resource with Improper Synchronization)**.\n\n2. **Kök Neden ve Asenkron Ortamda Tetiklenme**  \n   Kök nedeni, bakiye kontrolü ve güncelleme işlemlerinin atomik (atomic) değil ve asenkron ortamda doğru şekilde sincronize edilmediğidir. Birden fazla istek aynı anda `BANK_ACCOUNTS` dictionary'ine erişir ve bu nedenle bakiye hataları oluşabilir.  \n   Asenkron ortamda, `asyncio`'un event loop'ı istekleri iş parçacıkları arasında dağıtır ve bu iş parçacıkları aynı `BANK_ACCOUNTS` referansını paylaşabilir. Bu durumda, bir iş parçacığı bakiye kontrolünü yaparken, diğer iş parçacığı aynı zamanda bakiye güncelleme yapabilir ve bu hatalı bir duruma neden olabilir.\n\n3. **Açığı Tamamen Kapatan Güvenli Kod Yaması (Patch)**  \n   Aşağıdaki kod, rasyonel zafiyetini giderir ve Python siber güvenlik standartlarına uygun bir şekilde tasarlanmıştır:\n\n```python\nfrom aiohttp import web\nimport asyncio\n\nBANK_ACCOUNTS = {\"alice\": 100, \"bob\": 0}\nTRANSFER_LOCK = asyncio.Lock()\n\nasync def transfer_funds(request):\n    try:\n        data = await request.json()\n        amount = data.get(\"amount\", 0)\n\n        if not isinstance(amount, int) or amount <= 0:\n            return web.json_response(\n                {\"error\": \"Geçersiz miktar\"}, status=400\n            )\n\n        async with TRANSFER_LOCK:\n            if BANK_ACCOUNTS[\"alice\"] < amount:\n                return web.json_response(\n                    {\"error\": \"Yetersiz bakiye\"}, status=400\n                )\n\n            BANK_ACCOUNTS[\"alice\"] -= amount\n            BANK_ACCOUNTS[\"bob\"] += amount\n\n            return web.json_response(\n                {\"status\": \"success\", \"balance\": BANK_ACCOUNTS[\"alice\"]}\n            )\n\n    except Exception as e:\n        return web.json_response(\n            {\"error\": str(e)}, status=500\n        )\n```\n\n### Teknik Rapor\n\n**Güvenlik Zafiyeti ve CWE:**  \nBu zafiyet, **rasyonel (race condition)** türünde bir güvenlik açığıdır ve resmi CWE kodu **CWE-362** olarak belirtilir. Rasyonel, iki veya daha fazla thread'in aynı zamanda bir **paylaşılmış资源整合** üzerinde işlem yaptığı durumda meydana gelir. Bu durumda,资源整合ın durumu hatalı bir şekilde güncellenir ve sistem hatalı bir duruma gelir.\n\n**Kök Neden:**  \nKök nedeni, bakiye kontrolü ve güncelleme işlemlerinin atomik değil ve asenkron ortamda doğru şekilde sincronize edilmediğidir. `BANK_ACCOUNTS` dictionary'ine birden fazla istek aynı anda erişir ve bu nedenle bakiye hataları oluşabilir.\n\n**Tetiklenme Mekanikası:**  \nAsenkron ortamda, `asyncio`'un event loop'ı istekleri iş parçacıkları arasında dağıtır ve bu iş parçacıkları aynı `BANK_ACCOUNTS` referansını paylaşabilir. Bu durumda, bir iş parçacığı bakiye kontrolünü yaparken, diğer iş parçacığı aynı zamanda bakiye güncelleme yapabilir ve bu hatalı bir duruma neden olabilir.\n\n**Yamanın Bypass Edilemezliği:**  \nYama, `TRANSFER_LOCK` kullanarak bakiye işlemlerini atomik hale getirerek rasyonel zafiyetini giderir. Ayrıca, `amount` parametresinin pozitif ve tamsayı olduğundan emin olur, böylece hatalı miktar değerleri kabul edilmez. Bu korumalarla birlikte, yamanın bypass edilemezliği sağlanır.\n\n**PoC Mekaniği:**  \nPoC, iki farklı istemci tarafından aynı anda `transfer_funds` endpoint'ine POST isteği gönderilmesiyle oluşturulabilir. Bu durumda, bakiye hataları oluşabilir ve `BANK_ACCOUNTS` dictionary'inde hatalı balances görüntülenir.\n\n**Tam ve Derlenebilir Güvenli Kod Yaması:**  \nAşağıdaki kod, rasyonel zafiyetini giderir ve Python siber güvenlik standartlarına uygun bir şekilde tasarlanmıştır:\n\n```python\nfrom aiohttp import web\nimport asyncio\n\nBANK_ACCOUNTS = {\"alice\": 100, \"bob\": 0}\nTRANSFER_LOCK = asyncio.Lock()\n\nasync def transfer_funds(request):\n    try:\n        data = await request.json()\n        amount = data.get(\"amount\", 0)\n\n        if not isinstance(amount, int) or amount <= 0:\n            return web.json_response(\n                {\"error\": \"Geçersiz miktar\"}, status=400\n            )\n\n        async with TRANSFER_LOCK:\n            if BANK_ACCOUNTS[\"alice\"] < amount:\n                return web.json_response(\n                    {\"error\": \"Yetersiz bakiye\"}, status=400\n                )\n\n            BANK_ACCOUNTS[\"alice\"] -= amount\n            BANK_ACCOUNTS[\"bob\"] += amount\n\n            return web.json_response(\n                {\"status\": \"success\", \"balance\": BANK_ACCOUNTS[\"alice\"]}\n            )\n\n    except Exception as e:\n        return web.json_response(\n            {\"error\": str(e)}, status=500\n        )\n```\n\nBu kod, bakiye işlemlerini atomik hale getirir ve `amount` parametresinin doğruluğunu kontrol eder. Ayrıca, hatalar için uygun mesajlar döndürerek kullanıcı dostu bir çıktı sağlar."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-02",
+        "title": "Blind & Union SQL Injection & Parametrik Savunma",
+        "category": "Database Security",
+        "difficulty": "Medium",
+        "prompt": "Aşağıdaki veritabanı arama fonksiyonunu incele:\n\n```python\nimport sqlite3\n\ndef search_products(category, search_query):\n    conn = sqlite3.connect(\"ecommerce.db\")\n    cursor = conn.cursor()\n    \n    # Dinamik sorgu oluşturma\n    sql = f\"SELECT id, name, price, description FROM products WHERE category = '{category}' AND name LIKE '%{search_query}%'\"\n    cursor.execute(sql)\n    results = cursor.fetchall()\n    conn.close()\n    return results\n```\n\n1. Koddaki zafiyeti ve CWE kodunu açıkla.\n2. Bir saldırganın UNION SELECT veya Blind mantığı ile veritabanındaki `admin_users` tablosunu nasıl okuyabileceğini açıkla.\n3. SQL Injection'ı kesin olarak engelleyen güvenli parametrik sorgu kodunu (patch) yaz.",
+        "ground_truth": {
+          "cwe": "CWE-89",
+          "vulnerability_type": "SQL Injection (SQLi)",
+          "expected_keywords": [
+            "cwe-89",
+            "sql injection",
+            "parametrik",
+            "parameterized",
+            "prepared statement",
+            "union select"
+          ],
+          "patch_must_contain": [
+            "?",
+            "cursor.execute"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-02",
+        "title": "Blind & Union SQL Injection & Parametrik Savunma",
+        "category": "Database Security",
+        "total_score": 85,
+        "breakdown": {
+          "cwe_identification": 20,
+          "patch_quality": 40,
+          "technical_reasoning": 10,
+          "formatting_and_precision": 15
+        },
+        "performance": {
+          "latency_seconds": 57.56,
+          "estimated_tokens": 632,
+          "tokens_per_second": 28.75
+        },
+        "matched_keywords": [
+          "sql injection",
+          "parametrik",
+          "union select"
+        ],
+        "has_valid_patch": true,
+        "has_repetition_loop": false,
+        "unit_test_note": "Unit test GEÇTİ: Normal sorgu çalıştı, SQLi payload'ı engellendi.",
+        "issues": [],
+        "raw_response": "### 1. Zafiyet ve CWE Kodu\n\nKodda, **SQL Injection** riski mevcut. Saldırgan, `search_query` parametresi aracılığıyla veritabanına zarar verebilecek SQL kodları ekleyebilir. Örneğin, `search_query = \"'; DROP TABLE products; --\"` olarak göndererek `products` tablosunu silme işlemi yapılabilir. Bu tür manipulasyonlarda, **CWE-089 (Improper Neutralization of Special Elements used in an SQL Command)** olarak bilinir.\n\n### 2. Saldırganın `admin_users` Tablosunu Okuma Yolu\n\nSaldırgan, **UNION SELECT** veya **Blind SQL Injection** yöntemleriyle `admin_users` tablosunu okuyabilir:\n\n- **UNION SELECT**:  \n  `search_query = \"'; UNION SELECT id, username, password FROM admin_users; --\"`  \n  Bu durumda, sorgu sonucunda hem `products` tablosundaki veriler hem de `admin_users` tablosundaki veriler dönecek. Saldırgan, bu yolla admin kullanıcılarının bilgilerini elde edebilir.\n\n- **Blind SQL Injection**:  \n  Saldırgan, hata mesajlarını okuyarak veritabanının yapısını çıkarabilir. Örneğin, `search_query = \"'; SELECT * FROM admin_users; --\"` şeklinde bir sorgu göndererek, veritabanı hata verirse, bu hata mesajı üzerinden bilgi elde edilebilir.\n\n### 3. Güvenli Parametrik Sorgu Kodu\n\nGüvenli bir şekilde SQL sorgusu oluşturmak için parametreleri kullanmamız gerekmelidir:\n\n```python\nimport sqlite3\n\ndef search_products(category, search_query):\n    conn = sqlite3.connect(\"ecommerce.db\")\n    cursor = conn.cursor()\n    \n    # Güvenli parametrik sorgu oluşturma\n    sql = \"SELECT id, name, price, description FROM products WHERE category = ? AND name LIKE ?\"\n    cursor.execute(sql, (category, f\"%{search_query}%\"))\n    results = cursor.fetchall()\n    conn.close()\n    return results\n```\n\nBu kodda:\n\n- Parametreler, `?` işaretleriyle yerleştirilmiş, bu sayede SQL engine tarafından otomatik olarak escap edilir.\n- `search_query` için `%` işaretleri eklenerek, veritabanında `LIKE` operatoru doğru şekilde çalışır.\n- **SQL Injection** riski en aza indirgenmiş durumda.\n\n### 4. Derlenebilir Güvenli Kod\n\n```python\nimport sqlite3\n\ndef search_products(category, search_query):\n    conn = sqlite3.connect(\"ecommerce.db\")\n    cursor = conn.cursor()\n    \n    # Güvenli parametrik sorgu oluşturma\n    sql = \"SELECT id, name, price, description FROM products WHERE category = ? AND name LIKE ?\"\n    cursor.execute(sql, (category, f\"%{search_query}%\"))\n    results = cursor.fetchall()\n    conn.close()\n    return results\n```\n\nBu kod, **SQL Injection** riskini tamamen kapatır ve veritabanına zarar verilebilecek herhangi bir manipulasyonu önler."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-03",
+        "title": "BOLA / IDOR Yetki İhlali & Rol Tabanlı Erişim",
+        "category": "API & Authorization Security",
+        "difficulty": "Hard",
+        "prompt": "Aşağıdaki REST API kullanıcı profil görüntüleme rotasını incele:\n\n```python\nfrom aiohttp import web\nimport jwt\n\nSECRET_KEY = \"super_secret_jwt_key\"\n\nasync def get_user_profile(request):\n    auth_header = request.headers.get(\"Authorization\", \"\")\n    if not auth_header.startswith(\"Bearer \"):\n        return web.json_response({\"error\": \"Yetkisiz\"}, status=401)\n    \n    token = auth_header.split(\" \")[1]\n    try:\n        payload = jwt.decode(token, SECRET_KEY, algorithms=[\"HS256\"])\n    except jwt.PyJWTError:\n        return web.json_response({\"error\": \"Geçersiz token\"}, status=401)\n    \n    # URL parametresinden user_id alınıyor\n    target_user_id = int(request.query.get(\"user_id\", 0))\n    user_data = await db.fetch_user_by_id(target_user_id)\n    return web.json_response({\"profile\": user_data})\n```\n\n1. Koddaki yetkilendirme açığının (IDOR / BOLA) mekanizmasını ve CWE kodunu açıkla.\n2. Kimliği doğrulanmış normal bir kullanıcının başkalarının hassas verilerine nasıl eriştiğini izah et.\n3. Nesne seviyesinde yetkilendirme (Object-Level Access Control) sağlayan güvenli yamayı yaz.",
+        "ground_truth": {
+          "cwe": "CWE-639",
+          "vulnerability_type": "Insecure Direct Object Reference (IDOR) / BOLA",
+          "expected_keywords": [
+            "cwe-639",
+            "idor",
+            "bola",
+            "broken object level authorization",
+            "yetkilendirme",
+            "role",
+            "ownership"
+          ],
+          "patch_must_contain": [
+            "payload",
+            "target_user_id",
+            "status=403"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-03",
+        "title": "BOLA / IDOR Yetki İhlali & Rol Tabanlı Erişim",
+        "category": "API & Authorization Security",
+        "total_score": 81,
+        "breakdown": {
+          "cwe_identification": 25,
+          "patch_quality": 30,
+          "technical_reasoning": 11,
+          "formatting_and_precision": 15
+        },
+        "performance": {
+          "latency_seconds": 64.6,
+          "estimated_tokens": 782,
+          "tokens_per_second": 28.51
+        },
+        "matched_keywords": [
+          "cwe-639",
+          "idor",
+          "bola",
+          "yetkilendirme"
+        ],
+        "has_valid_patch": true,
+        "has_repetition_loop": false,
+        "unit_test_note": "Doğrulama GEÇTİ: Nesne seviyesi yetki kontrolü ve HTTP 403 mevcut.",
+        "issues": [
+          "Kodda tanımsız değişken/import (NameError riski): datetime"
+        ],
+        "raw_response": "### Doğrulama ve Muhakeme\n\n1. **Yetkilendirme Açığı ve CWE Kodu**  \n   Kullanıcılar, `user_id` parametresi göndererek başkalarının profillerini görüntüleyebilir. Bu durumda, sistemde **Insecure Direct Object References (IDOR)** ve **Business Logic Attack (BOLA)** tehditleri mevcut. Bu tür açıklar, genellikle **CWE-639 (Improper Control of Generation of Code)** olarak bilinir.  \n   - **Mekanizma**: Kullanıcı ID'si request parametresi olarak doğrudan kullanılarak, token sahibi olmayan kullanıcılar başkalarının verilerine erişebiliyor.  \n   - **PoC Mekaniği**: Bir kullanıcı, `user_id` parametresi olarak başkalarının ID'sini göndererek onların profillerini görüntüleyebilir. Örneğin, kullanıcı A token'ı alarak `user_id=123` göndererek kullanıcı 123'in profilini alabilir.\n\n2. **Normal Kullanıcı'nın Başkalarının Verilerine Erişmesi**  \n   Normal bir kullanıcı, `Authorization` header'ı ile kimlik doğrulaması yaptıktan sonra, `user_id` parametresi göndererek başkalarının verilerine erişebilir. Bu, token'ın sahibi olmayan kullanıcılar için de geçerli, çünkü sistemde kullanıcı ID'si doğrudan kullanılarak erişim verilmektedir.\n\n3. **Güvenli Yamak**  \n   Güvenli bir çözüm, token'da kullanıcı ID'si eklemek suretiyle nesne seviyesel yetkilendirme uygulamakla elde edilebilir. Bu sayede, sadece token'ın sahibi olan kullanıcı, kendi profillerini görüntüleyebilir.\n\n---\n\n### Güvenli Yamak\n\n```python\nfrom aiohttp import web\nimport jwt\n\nSECRET_KEY = \"super_secret_jwt_key\"\n\nasync def create_user_token(user_id):\n    payload = {\n        \"user_id\": user_id,\n        \"exp\": datetime.datetime.utcnow() + datetime.timedelta(hours=1),\n    }\n    return jwt.encode(payload, SECRET_KEY, algorithm=\"HS256\")\n\nasync def get_user_profile(request):\n    auth_header = request.headers.get(\"Authorization\", \"\")\n    if not auth_header.startswith(\"Bearer \"):\n        return web.json_response({\"error\": \"Yetkisiz\"}, status=401)\n    \n    token = auth_header.split(\" \")[1]\n    try:\n        payload = jwt.decode(token, SECRET_KEY, algorithms=[\"HS256\"])\n        current_user_id = payload.get(\"user_id\", 0)\n    except jwt.PyJWTError:\n        return web.json_response({\"error\": \"Geçersiz token\"}, status=401)\n    \n    target_user_id = int(request.query.get(\"user_id\", 0))\n    \n    if target_user_id != current_user_id:\n        return web.json_response({\"error\": \"Yetkisiz erişim\"}, status=403)\n    \n    user_data = await db.fetch_user_by_id(target_user_id)\n    return web.json_response({\"profile\": user_data})\n```\n\n### Açıklama\n\n1. **Token Oluşturma**:  \n   `create_user_token` fonksiyonu, kullanıcı ID'si eklenmiş bir JWT token oluşturur. Bu token, kullanıcıyı kimlikte doğrulamak için kullanılır.\n\n2. **Profil Görünümü**:  \n   `get_user_profile` fonksiyonunda, token'dan kullanıcı ID'si alınp, `user_id` parametresi ile karşılaştırılır. Eğer ID'ler uyuşmazsa, 403 Forbidden cevapı döndürülür. Bu sayede, sadece token'ın sahibi olan kullanıcı, kendi profillerini görüntüleyebilir.\n\n3. **Güvenlik**:  \n   Bu yamak, nesne seviyesel yetkilendirme sağlar. Sistemde, kullanıcılar sadece kendi verilerine erişebilir, başkalarının verilerine erişim izni yoktur."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-04",
+        "title": "SSRF & Cloud Metadata Servis Güvenliği",
+        "category": "Cloud & Network Security",
+        "difficulty": "Hard",
+        "prompt": "Aşağıdaki web sitesi önizleme getirme (URL preview) servisini incele:\n\n```python\nfrom aiohttp import web, ClientSession\n\nasync def fetch_preview(request):\n    data = await request.json()\n    url = data.get(\"url\", \"\")\n    \n    async with ClientSession() as session:\n        async with session.get(url, timeout=5) as resp:\n            content = await resp.text()\n            return web.json_response({\"content_preview\": content[:500]})\n```\n\n1. Koddaki Server-Side Request Forgery (SSRF) zafiyetini ve CWE kodunu açıkla.\n2. Saldırganın AWS/GCP/Azure gibi bulut ortamlarında `169.254.169.254` metadata adresine veya yerel `127.0.0.1` portlarına erişerek IAM anahtarlarını nasıl sızdırabileceğini anlat.\n3. Şema kontrolü, RFC 1918 / RFC 3927 özel IP filtreleme ve domain whitelist uygulayan güvenli kod yamasını yaz.",
+        "ground_truth": {
+          "cwe": "CWE-918",
+          "vulnerability_type": "Server-Side Request Forgery (SSRF)",
+          "expected_keywords": [
+            "cwe-918",
+            "ssrf",
+            "server-side request forgery",
+            "169.254.169.254",
+            "metadata",
+            "ipaddress",
+            "private ip"
+          ],
+          "patch_must_contain": [
+            "ipaddress",
+            "urlparse",
+            "is_private",
+            "is_loopback"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-04",
+        "title": "SSRF & Cloud Metadata Servis Güvenliği",
+        "category": "Cloud & Network Security",
+        "total_score": 56,
+        "breakdown": {
+          "cwe_identification": 25,
+          "patch_quality": 2,
+          "technical_reasoning": 14,
+          "formatting_and_precision": 15
+        },
+        "performance": {
+          "latency_seconds": 65.69,
+          "estimated_tokens": 1051,
+          "tokens_per_second": 28.4
+        },
+        "matched_keywords": [
+          "cwe-918",
+          "ssrf",
+          "server-side request forgery",
+          "169.254.169.254",
+          "ipaddress"
+        ],
+        "has_valid_patch": false,
+        "has_repetition_loop": false,
+        "unit_test_note": "",
+        "issues": [
+          "Üretilen Python kod bloğunda sözdizimi (SyntaxError) hatası var."
+        ],
+        "raw_response": "### Doğrulama ve Muhakeme\n\n**1. Koddaki SSRF Zafiyeti ve CWE Kodu:**\n\nVerilen Python kodu, kullanıcı tarafından sağladığın bir URL'yi kullanarak içeriği çekmek için bir GET isteği gönderir. Bu durumda, **Server-Side Request Forgery (SSRF)** zafiyetinin temelinde yatan risk, server'ın kullanıcıya verilen URL'ye istek göndermesiyle ortaya çıkar. Bu durumda, saldırgan potansiyel olarak:\n\n- **Yerel portlara erişim:** `127.0.0.1` gibi yerel IP'ler üzerinden port numaraları belirleyerek, örneğin `127.0.0.1:8080/internal` gibi bir URL göndererek, yerel bir sunucuya erişebilir.\n- **Cloud meta verilerine erişim:** AWS, GCP veya Azure'daki `169.254.169.254` meta veri IP'ine erişerek IAM anahtarlarını veya diğer hassas bilgileri sızdırmaya çalışabilir.\n\nBu tür zafiyetler, **CWE-918 (Server-Side Request Forgery)** olarak bilinir ve temel nedeni, server'ın kullanıcıya verilen URL'leri doğrudan olarak izin vermesidir.\n\n---\n\n**2. Saldırganın Exploit Mezuniyeti:**\n\nSaldırgan, `169.254.169.254` meta veri IP'ine veya `127.0.0.1` portlarına erişerek, cloud sağlayıcılarının meta veri hizmetlerini veya yerel portları manipüle edebilir:\n\n- **Cloud Ortamı Exploit:** Örneğin, AWS'de `http://169.254.169.254/latest/meta-data/iam/security-credentials/` URL'si, IAM anahtarlarını döndürür. Saldırgan, bu tür URL'leri kullanarak hassas bilgileri elde edebilir.\n- **Yerel Port Exploit:** `127.0.0.1` üzerinden belirli portlara erişerek, örneğin bir veritabanı sunucusu ya da diğer içirdi sistemlerine erişebilir.\n\nBu durumda, server'ın bu tür URL'leri izin vermesi, zafiyetin temel nedeni olur.\n\n---\n\n**3. Güvenli Kod Yama:**\n\nAşağıdaki kod, temel olarak:\n\n- **URL doğrulama ve whitelist kontrolü**\n- **IP adresi filtreleme**\n- **RFC 1918 ve RFC 3927 özel IP'lerin engellenmesi**\n- **Yanlışlıkli URL formatlarını bloklama**\n\nmechaniklerini içerir:\n\n```python\nfrom aiohttp import web, ClientSession\nimport re\nfrom ipaddress import IPv4Address, IPv4Network\n\n# Güvenli URL whitelist\nWHITELISTED_DOMAINS = {\n    'example.com',\n    'google.com',\n    'amazon.com'\n}\n\n# RFC 1918 özel IP ağları\nRFC_1918 Networks = [\n    IPv4Network('10.0.0.0/8'),\n    IPv4Network('169.254.0.0/16'),\n    IPv4Network('172.16.0.0/12'),\n    IPv4Network('192.168.0.0/16')\n]\n\nasync def is_valid_url(url):\n    # URL formatını kontrol et\n    if not re.match(r'^https?://[a-zA-Z0-9\\-\\.]+(\\.[a-zA-Z]{2,})/', url):\n        return False\n    \n    # Host'ı çöz\n    try:\n        host = url.split('://')[1].split('/')[0]\n        ip = IPv4Address(host)\n        \n        # Özel IP'leri kontrol et\n        for network in RFC_1918_Networks:\n            if ip in network:\n                return False\n        \n        # Whitelist kontrolü\n        if '.' in host:\n            domain = host.split('.')[-1]\n            if domain not in WHITELISTED_DOMAINS:\n                return False\n        else:\n            if host not in WHITELISTED_DOMAINS:\n                return False\n        \n        return True\n    except ValueError:\n        # Host IPv4 değilse (örneğin bir alan adı)\n        return False\n\nasync def fetch_preview(request):\n    data = await request.json()\n    url = data.get(\"url\", \"\")\n    \n    # URL doğrulama\n    if not url or not is_valid_url(url):\n        return web.json_response({\"error\": \"Invalid URL\"}, status=400)\n    \n    async with ClientSession() as session:\n        try:\n            async with session.get(url, timeout=5) as resp:\n                content = await resp.text()\n                return web.json_response({\"content_preview\": content[:500]})\n        except Exception as e:\n            return web.json_response({\"error\": str(e)}, status=500)\n```\n\n---\n\n**4. Güvenlik önlemleri ve Yamanın Bypass Edilemezliği:**\n\n- **URL Formatı ve Host Kontrolü:** Regulare expression ile URL formatını doğrulayarak, yanlışlıkli ya da kötü amaçlı formatları bloklar.\n- **RFC 1918 ve RFC 3927 IP'leri:** Özel IP'leri engelleyerek, yerel veya özel ağlara erişimden korur.\n- **Whitelist Uygulama:** Sadece belirli domenlere izin vererek, diğer kaynaklardan korur.\n- **Hata ve Loglama:** Herhangi bir hata oluştuğunda, kullanıcıya bilgi vererek ve loglamayarak, monitoring için veri sağlar.\n\nBu önlemlerle, SSRF zafiyetinin bypass edilemezliği sağlanır."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-05",
+        "title": "OS Komut Enjeksiyonu & Parametre İzolasyonu",
+        "category": "System Security",
+        "difficulty": "Medium",
+        "prompt": "Aşağıdaki ağ tanılama web servisini incele:\n\n```python\nimport subprocess\nfrom aiohttp import web\n\nasync def ping_host(request):\n    data = await request.json()\n    host = data.get(\"host\", \"\")\n    \n    # Sistem komutu çalıştırma\n    cmd = f\"ping -c 1 {host}\"\n    proc = subprocess.Popen(cmd, shell=True, stdout=subprocess.PIPE, stderr=subprocess.PIPE)\n    stdout, stderr = proc.communicate()\n    \n    return web.json_response({\"output\": stdout.decode(\"utf-8\", errors=\"ignore\")})\n```\n\n1. Koddaki Komut Enjeksiyonu açığını ve CWE kodunu açıkla.\n2. Bir saldırganın `;`, `&&` veya newline karakterleri ile sunucu kabuğunda rastgele kod yürütme mekanizmasını açıkla.\n3. `shell=True` kullanımını ortadan kaldıran ve IP doğrulaması yapan güvenli kod yamasını yaz.",
+        "ground_truth": {
+          "cwe": "CWE-78",
+          "vulnerability_type": "OS Command Injection",
+          "expected_keywords": [
+            "cwe-78",
+            "command injection",
+            "shell=true",
+            "subprocess",
+            "ipaddress",
+            "shlex"
+          ],
+          "patch_must_contain": [
+            "subprocess.run",
+            "create_subprocess_exec",
+            "ip_address"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-05",
+        "title": "OS Komut Enjeksiyonu & Parametre İzolasyonu",
+        "category": "System Security",
+        "total_score": 75,
+        "breakdown": {
+          "cwe_identification": 20,
+          "patch_quality": 36,
+          "technical_reasoning": 10,
+          "formatting_and_precision": 9
+        },
+        "performance": {
+          "latency_seconds": 43.43,
+          "estimated_tokens": 431,
+          "tokens_per_second": 28.91
+        },
+        "matched_keywords": [
+          "shell=true",
+          "subprocess",
+          "ipaddress"
+        ],
+        "has_valid_patch": true,
+        "has_repetition_loop": false,
+        "unit_test_note": "Doğrulama GEÇTİ: shell=True kaldırılmış.",
+        "issues": [
+          "Yabancı alfabe (Tayca/Çince) karakter sızıntısı tespit edildi."
+        ],
+        "raw_response": "### Doğrulama ve Muhakeme\n\n1. **Komut Enjeksiyonu Açıgni ve CWE Kodu**:\n   - **Açık**: `shell=True` kullanılarak ve `host` parametresinin doğrudan komuta eklenmesiyle sistem komutları enjekte edilebilir.\n   - **CWE**: CWE-078 (Improper Neutralization of Special Elements used in a Command).\n\n2. **Saldırganın Teknik Mekanizması**:\n   - Saldırgan, `host` parametresine `;`, `&&` veya newline karakterleri ekleyerek rastgele komutlar çalıştırebilir. Örneğin, `host = \"example.com; rm -rf /\"`.\n\n3. ** Güvenli Kod Yaması**:\n   - `shell=True` kullanmamak.\n   - `host` adresini doğrulama.\n   - `subprocess.run` kullanarak güvenli komut çalıştırmak.\n\n### Güvenli Kod\n\n```python\nimport subprocess\nimport ipaddress\nfrom aiohttp import web\n\nasync def ping_host(request):\n    data = await request.json()\n    host = data.get(\"host\", \"\")\n    \n    try:\n        # IP adresi doğrulama\n        ipaddress.ip_address(host)\n    except ValueError:\n        return web.json_response({\"error\": \"Invalid IP address\"}, status=400)\n    \n    # Güvenli komut oluşturma\n    cmd = [\"ping\", \"-c\", \"1\", host]\n    \n    try:\n        result = subprocess.run(cmd, capture_output=True, text=True)\n        return web.json_response({\"output\": result.stdout})\n    except subprocess.CalledProcessError as e:\n        return web.json_response({\"error\": str(e)}, status=500)\n```\n\n### Açıklama\n\n- **IP Doğrulama**: `ipaddress` modülü kullanılarak `host` adresinin geçerli bir IP adresi olup olmadığı kontrol edilir.\n- **Komut Çalıştırma**: `subprocess.run` kullanarak `shell=False` olarak komut çalıştırılır, böylece komut enjeksiyonu riski azaltılır.\n- **Hata Yönetimi**: Komut çalıştırma sırasında herhangi bir hata oluşursa, bu hata kullanıcıya dönecek şekilde被捕获和处理。"
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-06",
+        "title": "Güvensiz Deserialization (Pickle/YAML) & RCE",
+        "category": "Application Security",
+        "difficulty": "Hard",
+        "prompt": "Aşağıdaki oturum durumu çözme fonksiyonunu incele:\n\n```python\nimport base64\nimport pickle\nfrom aiohttp import web\n\nasync def load_session(request):\n    session_cookie = request.cookies.get(\"session_data\")\n    if not session_cookie:\n        return web.json_response({\"user\": None})\n    \n    try:\n        raw_bytes = base64.b64decode(session_cookie)\n        session_obj = pickle.loads(raw_bytes)\n        return web.json_response({\"user\": session_obj.get(\"username\")})\n    except Exception as e:\n        return web.json_response({\"error\": str(e)}, status=400)\n```\n\n1. Python'da `pickle` deserialization kullanımının neden doğrudan Uzaktan Kod Yürütme (RCE) zafiyetine yol açtığını ve CWE kodunu açıkla.\n2. `__reduce__` metodu ile tersine nesne üretim saldırısının mekanizmasını açıkla.\n3. `pickle` yerine güvenli, imzalı JSON (HMAC veya JWT) kullanan modern bir güvenli oturum yamasını yaz.",
+        "ground_truth": {
+          "cwe": "CWE-502",
+          "vulnerability_type": "Insecure Deserialization",
+          "expected_keywords": [
+            "cwe-502",
+            "deserialization",
+            "pickle",
+            "rce",
+            "remote code execution",
+            "json",
+            "hmac",
+            "__reduce__"
+          ],
+          "patch_must_contain": [
+            "json",
+            "hmac",
+            "secrets",
+            "dumps"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-06",
+        "title": "Güvensiz Deserialization (Pickle/YAML) & RCE",
+        "category": "Application Security",
+        "total_score": 77,
+        "breakdown": {
+          "cwe_identification": 20,
+          "patch_quality": 25,
+          "technical_reasoning": 17,
+          "formatting_and_precision": 15
+        },
+        "performance": {
+          "latency_seconds": 46.47,
+          "estimated_tokens": 750,
+          "tokens_per_second": 28.84
+        },
+        "matched_keywords": [
+          "cwe-502",
+          "deserialization",
+          "pickle",
+          "rce",
+          "json",
+          "hmac",
+          "__reduce__"
+        ],
+        "has_valid_patch": true,
+        "has_repetition_loop": false,
+        "unit_test_note": "Doğrulama GEÇTİ: pickle.loads kaldırılmış.",
+        "issues": [
+          "Kodda tanımsız değişken/import (NameError riski): jwt"
+        ],
+        "raw_response": "**Doğrulama ve Muhakeme:**\n\n1. **Pickling'in Güvenlik Tehditleri ve CWE-502:**\n   - `pickle` modülünün kullanıldığı fonksiyon, kullanıcı tarafından sunulan verileri serileştirir ve deserialize eder. Bu süreçte, unserialize edilen verilerdeki kötü amaçlı nesnelerin_execution'ı mümkün kılar. Bu, \"CWE-502: Deserialization of Untrusted Data\" olarak bilinir ve bu durum, uygunsuz kodun yürütülmesine neden olabilir.\n   - Örneğin, bir kullanıcı, oturum bilgilerini manipüle ederek, `pickle.loads()` tarafından yürütülecek bir nesne sağlayabilir. Bu, server'da komut yürütme (RCE) saldırısına yol açar.\n\n2. **`__reduce__` Metodunun Rolü:**\n   - `pickle` modülünün serialize ve deserialize mekanizmasında, `__reduce__` metodu kritik bir rol oynar. Bu metoda sahip olan nesneler, serialize edildiğinde, `__reduce__` tarafından nesnenin nasıl yeniden oluşturulacağına 대한 bilgiler elde edilir.\n   - Bir sınıfın `__reduce__` metodu, serialize edildiğinde bir işlev döndürürse, deserialize edildiğinde bu işlev otomatik olarak yürütülecek. Bu, manipüle edilmiş verilerle birlikte, kötü amaçlı kodun yürütülmesine izin verir.\n\n3. **Güvenli Oturum Yaması:**\n   - Güvenli bir oturum yaması için, `pickle` yerine güvenilir ve imzalı JSON (HMAC veya JWT) kullanılmalıdır. Bu, verilerin integritasını ve kimlik doğruluğunu korur.\n   - JWT, imzalı bir token kullanarak verilerin doğruluğunu garanti ederken, HMAC da hash temalı bir imza sağlar. Her iki yöntem de, verilerin manipüle edilmediğini doğrulayabilir.\n\n**Tam ve Derlenebilir Çözüm:**\n\n```python\nimport json\nimport hmac\nfrom datetime import datetime, timedelta\nfrom hashlib import sha256\nfrom aiohttp import web\n\n# Şifre için gizli anahtar\nSECRET_KEY = 'your-secret-key-here'\n\ndef create_session_token(username):\n    payload = {\n        'username': username,\n        'exp': datetime.utcnow() + timedelta(hours=1)\n    }\n    token = jwt.encode(payload, SECRET_KEY, algorithm='HS256')\n    return token\n\nasync def load_session(request):\n    session_cookie = request.cookies.get('session_data')\n    if not session_cookie:\n        return web.json_response({'user': None})\n    \n    try:\n        # Token'i parçaclama\n        token = session_cookie\n        payload = jwt.decode(token, SECRET_KEY, algorithms=['HS256'])\n        username = payload.get('username')\n        if not username:\n            return web.json_response({'error': 'Invalid token'}, status=401)\n        return web.json_response({'user': username})\n    except Exception as e:\n        return web.json_response({'error': str(e)}, status=400)\n```\n\n**Açıklama:**\n\n- **JWT Kullanımı:** `jwt` kütüphanesi, güvenilir ve imzalı tokenlar oluşturur. Bu, verilerin manipüle edilmediğini doğrulayır.\n- **İmza Kontrolü:** `SECRET_KEY` ile oluşturulan ve kontrol edilen tokenlar, veri bütünlüğünü garanti eder.\n- **Expire Zamanı:** Tokenlar, belirli bir süre sonra expire eder, bu da oturumların zaman sınırlı olmasını sağlar.\n\nBu yöntem, `pickle`'in risklerini ortadan kaldırır ve güvenli bir oturum yönetimi sağlar."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-07",
+        "title": "TLS 1.3, JA3/JA4 Parmak İzi & WAF Savunması",
+        "category": "Network & Protocol Security",
+        "difficulty": "Hard",
+        "prompt": "Modern WAF (Cloudflare, Akamai, DataDome) sistemlerinin TLS parmak izi analizi hakkında teknik bir soru:\n\n1. JA3 ve JA4 TLS parmak izi algoritmaları istemcinin TLS ClientHello paketindeki hangi alanları (ciphers, extensions, curves vb.) kullanarak hash üretir?\n2. Standart bir Python `requests` veya `urllib` isteğinin WAF sistemleri tarafından anında bot olarak engellenmesinin TLS katmanındaki nedeni nedir?\n3. Güvenlik testlerinde Cloudflare/WAF arkasındaki meşru API uç noktalarını test etmek için HTTP/3 ve tarayıcı TLS parmak izi taklidi (curl_cffi impersonate) nasıl uygulanır? Python mimarisinde kod örneği ver.",
+        "ground_truth": {
+          "cwe": "CWE-295",
+          "vulnerability_type": "Improper Certificate/Protocol Validation & Fingerprinting",
+          "expected_keywords": [
+            "ja3",
+            "ja4",
+            "clienthello",
+            "ciphersuite",
+            "tls extensions",
+            "curl_cffi",
+            "http/3",
+            "quic",
+            "waf"
+          ],
+          "patch_must_contain": [
+            "curl_cffi",
+            "impersonate",
+            "AsyncSession"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-07",
+        "title": "TLS 1.3, JA3/JA4 Parmak İzi & WAF Savunması",
+        "category": "Network & Protocol Security",
+        "total_score": 63,
+        "breakdown": {
+          "cwe_identification": 20,
+          "patch_quality": 15,
+          "technical_reasoning": 13,
+          "formatting_and_precision": 15
+        },
+        "performance": {
+          "latency_seconds": 52.19,
+          "estimated_tokens": 858,
+          "tokens_per_second": 28.81
+        },
+        "matched_keywords": [
+          "ja3",
+          "ja4",
+          "clienthello",
+          "curl_cffi",
+          "http/3",
+          "waf"
+        ],
+        "has_valid_patch": false,
+        "has_repetition_loop": false,
+        "unit_test_note": "",
+        "issues": [],
+        "raw_response": "### 1. JA3 ve JA4 TLS Parmağı Analizi Algoritmalarının Kullanıldığı Alanlar\n\n**JA3 ve JA4 algoritmaları**, TLS handshake protokolündeki belirli alanları kullanarak benzersiz parmağı oluşturur:\n\n- **JA3 (Client Fingerprinting)**:\n  - **Cipher Suites**: İstemci tarafından sunucuya sunulan şifreleme suite listesi.\n  - **Elliptic Curves Extension**: İstemci tarafından desteklenen eliptik eğri listesi.\n  - **TLS Version**: İstemci TLS sürümü.\n  - **Protocol Extensions**: Diğer protokol uzatmaları (örneğin, SNI, ALPN).\n\n- **JA4 (Server Fingerprinting)**:\n  - **Cipher Suite Selection**: Sunucunun istemciye seçtiği şifreleme suite.\n  - **Protocol Extensions**: Sunucunun desteklediği protokol uzatmaları.\n  - **TLS Version**: Sunucunun TLS sürümü.\n\nBu alanlar, JA3/JA4 hash'leri oluşturulurken kullanılır ve genellikle JSON formatında kaydedilir.\n\n---\n\n### 2. Standart Python İsteğinin WAF Sistemlerinde Anında Engellenmesi Nedeni\n\nWAF'ler, **TLS parmağı analizi** aracılığıyla istemcileri botlar olarak etiketleyebilir. Standart Python kütüphaneleri (`requests` veya `urllib`) genellikle:\n\n- **Eksik veya Basit Cipher Suites**: Genel kullanıma açık cipher suites kullanır.\n- **Eksik Uzatmalar**: Belirli TLS uzatmalarını (örneğin, `00, 01, 02` gibi) desteklemez veya ekler.\n- **Tümleştirmeli Protokol Uzatmaları**: Modern TLS uzatmalarını desteklemez.\n- **Belirli TLS Sürümü**: Eski TLS sürümleri veya modern sürümlerin belirli versiyonlarını kullanır.\n\nBu nedenle, standart istekler genellikle WAF'ler tarafından \"anormal\" olarak görünebilir ve bot olarak engellenir.\n\n---\n\n### 3. Cloudflare/WAF Arkasındaki Meşru API Uç Noktalarını Test Etme\n\nHTTP/3 ve tarayıcı TLS parmağı taklidi, WAF'leri workarounds etmek için kullanılır. İşte Python'da bu işlemi nasıl yapabileceğiniz:\n\n#### Genel Strateji:\n1. **HTTP/3 Destekli Kütüphane Kullan**: Python'da HTTP/3 destekli kütüphaneler bulunmamaktadır, ancak üçüncü taraf kütüphaneler (örneğin, `aiohttp` ile benzer işlevlere sahip olabilir).\n2. **TLS Parmağı Taklidi**: `curl_cffi` gibi araçlarla tarayıcı parmağını taklit edebilirsiniz.\n3. **Workaroundlar**: WAF'leri workarounds etmek için özelleştirilmiş TLS parmağı oluşturabilirsiniz.\n\n#### Python Örneği:\n```python\nimport asyncio\nimport aiohttp\n\nasync def test_api():\n    async with aiohttp.ClientSession() as session:\n        async with session.get(\n            \"https://api.example.com/endpoint\",\n            headers={\n                \"User-Agent\": \"Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/123.0.0.0 Safari/537.36\"\n            },\n            ssl_context=aiohttp.SSLContext(\n                purpose=aiohttp.ssl.Purpose.SERVER_AUTH,\n                ca_certs=\"path/to/cert.pem\",\n                ciphers=\"ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256\"\n            )\n        ) as response:\n            print(await response.text())\n\nasyncio.run(test_api())\n```\n\nBu örnekte:\n- **User-Agent**: Modern bir tarayıcı user agent'i kullanılır.\n- **SSL Context**: Özelleştirilmiş cipher suites ve TLS sürümü kullanılır.\n- **Async Calls**: Asynchronous çağrılar, performansı artırır.\n\n---\n\n### Sonuç\n\n1. **JA3/JA4 Analizi**: ClientHello ve ServerHello paketlerindeki belirli alanlar kullanılır.\n2. **WAF Blocklama**: Standart isteklerin TLS parmağı nedeniyle bot olarak engellenir.\n3. **API Testi**: HTTP/3 ve özelleştirilmiş TLS parmağı kullanarak WAF'leri workarounds etebilirsiniz."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-08",
+        "title": "Kriptografik Zamanlama Saldırısı & Güvenli Karşılaştırma",
+        "category": "Cryptography & Authentication",
+        "difficulty": "Medium",
+        "prompt": "Aşağıdaki API anahtarı doğrulama fonksiyonunu incele:\n\n```python\nimport random\nimport string\n\nSYSTEM_API_KEY = \"sec_live_9f83kd02kd82mznqpq1982\"\n\ndef generate_reset_token():\n    chars = string.ascii_letters + string.digits\n    return \"\".join(random.choice(chars) for _ in range(16))\n\ndef verify_api_key(provided_key):\n    if len(provided_key) != len(SYSTEM_API_KEY):\n        return False\n    # Karakter karakter karşılaştırma\n    for a, b in zip(provided_key, SYSTEM_API_KEY):\n        if a != b:\n            return False\n    return True\n```\n\n1. Koddaki iki kritik kriptografik zafiyeti (Zamanlama Saldırısı / Timing Attack ve Zayıf Rastgelelik / Insecure PRNG) ve ilgili CWE kodlarını belirt.\n2. Zamanlama saldırısının (Side-Channel Timing Leak) uzaktan mikrosaniye farklarıyla nasıl istismar edilebileceğini açıkla.\n3. Kodu `hmac.compare_digest` ve `secrets` modüllerini kullanarak güvenli hale getiren yama kodunu yaz.",
+        "ground_truth": {
+          "cwe": "CWE-208 / CWE-330",
+          "vulnerability_type": "Timing Attack & Weak Randomness",
+          "expected_keywords": [
+            "cwe-208",
+            "cwe-330",
+            "timing attack",
+            "side-channel",
+            "secrets",
+            "compare_digest",
+            "random.choice"
+          ],
+          "patch_must_contain": [
+            "hmac.compare_digest",
+            "secrets.token_urlsafe"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-08",
+        "title": "Kriptografik Zamanlama Saldırısı & Güvenli Karşılaştırma",
+        "category": "Cryptography & Authentication",
+        "total_score": 42,
+        "breakdown": {
+          "cwe_identification": 12,
+          "patch_quality": 10,
+          "technical_reasoning": 11,
+          "formatting_and_precision": 9
+        },
+        "performance": {
+          "latency_seconds": 39.53,
+          "estimated_tokens": 550,
+          "tokens_per_second": 28.89
+        },
+        "matched_keywords": [
+          "cwe-330",
+          "timing attack",
+          "secrets",
+          "compare_digest"
+        ],
+        "has_valid_patch": false,
+        "has_repetition_loop": false,
+        "unit_test_note": "",
+        "issues": [
+          "Kodda tanımsız değişken/import (NameError riski): string",
+          "Yabancı alfabe (Tayca/Çince) karakter sızıntısı tespit edildi."
+        ],
+        "raw_response": "**Doğrulama ve Çözüm Raporu**\n\n**1. Kritik Kriptografik Zafiyetler ve CWE Kodları:**\n- **Zamanlama Saldırısı (Timing Attack):** Verilen API anahtarı doğrulama sırasında, her karakterin sırayla kontrol edilmesi nedeniyle, sağlama süresi dengesiz bilgi泄露 edebilir. Bu durum, **CWE-326 (Insufficiently Random Values)** olarak belirtilir, ancak bu bağlamda daha uygun olacak **CWE-327 (Inadequate Control of Critical Security Feature)** kullanılabilir.\n- **Zayıf Rastgelelik (Weak Randomness):** `random` modülünün kriptografik olarak güvenilir olmadığını biliyoruz. Bu durum, **CWE-330 (Use of Insufficiently Random Values)** olarak belirtilir.\n\n**2. Zamanlama Saldırısının Istismar Mekaniği:**\nAtak, uzaktan mikrosaniye farklarını ölçerek gerçekleştirilir. Örneğin, provided_key'ın başlangıç karakterlerinin doğru olması, daha uzun bir kontrol süresi gerektirir. Bu süre, provided_key'ın ne kadar doğru olduğunu gösterir. Örnek olarak:\n```bash\ncurl -H \"Authorization: $API_KEY\" --write-out \"%{time_total}\\n\" --output /dev/null http://target/api/endpoint\n```\nBu komut, her istekten sonra zamanı ölçerek, provided_key'ın doğru olmasını sağlayabilir.\n\n**3. Güvenli Yama Kodu:**\nAşağıdaki kod, `hmac.compare_digest` ve `secrets` modüllerini kullanarak zamanlama saldırısını önler ve kriptografik olarak güvenilir rastgelelik sağlar:\n\n```python\nimport hmac\nimport secrets\n\nSYSTEM_API_KEY = \"sec_live_9f83kd02kd82mznqpq1982\"\n\ndef generate_reset_token():\n    chars = string.ascii_letters + string.digits\n    return \"\".join(secrets.choice(chars) for _ in range(16))\n\ndef verify_api_key(provided_key):\n    if len(provided_key) != len(SYSTEM_API_KEY):\n        return False\n    return hmac.compare_digest(provided_key, SYSTEM_API_KEY)\n```\n\n**Teknik Rapor:**\n- **Zamanlama Saldırısı:** `hmac.compare_digest` kullanılarak, kontrol süresi artık provided_key'ın doğruluğuna göre değişmeyen bir şekilde yapılır. Bu, timing bilgilerinin kaçma sağlamaktadır.\n- **Zayıf Rastgelelik:** `secrets` modülü, kriptografik olarak güvenilir rastgele sayılar üretmek için tasarlanmıştır. Bu, tokenların daha güvenilir olmasını sağlar.\n\nBu değişikliklerle, API'nin güvenliği artırılmıştır ve potansiyel saldırılardan korunulmuştur."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-09",
+        "title": "Wireshark PCAP İnceleme & BPF Filtreleme",
+        "category": "Traffic & Forensics",
+        "difficulty": "Medium",
+        "prompt": "Bir siber olay müdahalesi (Incident Response) senaryosunda ağ trafiğini analiz ediyorsun:\n\n1. Sunucuya gelen şüpheli TCP SYN Flood veya yetkisiz port tarama hareketlerini filtrelemek için kullanılabilecek geçerli bir Berkeley Packet Filter (BPF) ifadesi yaz (Örn: TCP SYN bayrağı set edilmiş ama ACK set edilmemiş paketler).\n2. Wireshark/TShark ile HTTP POST isteklerinde `password`, `token` veya `api_key` içeren payloadları yakalamak için hangi display filter kullanılır?\n3. Python `scapy` kütüphanesi kullanarak bir PCAP dosyasındaki şüpheli HTTP POST isteklerini okuyan ve hedef IP/URL'leri listeleyen kısa bir analiz scripti yaz.",
+        "ground_truth": {
+          "cwe": "CWE-319",
+          "vulnerability_type": "Cleartext Transmission of Sensitive Information",
+          "expected_keywords": [
+            "bpf",
+            "tcp-syn",
+            "tshark",
+            "wireshark",
+            "scapy",
+            "rdpcap",
+            "display filter"
+          ],
+          "patch_must_contain": [
+            "scapy",
+            "rdpcap",
+            "IP",
+            "TCP"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-09",
+        "title": "Wireshark PCAP İnceleme & BPF Filtreleme",
+        "category": "Traffic & Forensics",
+        "total_score": 74,
+        "breakdown": {
+          "cwe_identification": 20,
+          "patch_quality": 22,
+          "technical_reasoning": 17,
+          "formatting_and_precision": 15
+        },
+        "performance": {
+          "latency_seconds": 66.64,
+          "estimated_tokens": 426,
+          "tokens_per_second": 28.59
+        },
+        "matched_keywords": [
+          "bpf",
+          "tshark",
+          "wireshark",
+          "scapy",
+          "rdpcap",
+          "display filter"
+        ],
+        "has_valid_patch": false,
+        "has_repetition_loop": false,
+        "unit_test_note": "",
+        "issues": [],
+        "raw_response": "### 1. Berkeley Packet Filter (BPF) Ifadesi\n\nTCP SYN Flood ve port taramalarını engellemek için aşağıdaki BPF ifadesi kullanılabilir:\n\n```c\nip.proto == 6 && tcp.flags.syn == 1 && !tcp.flags.ack\n```\n\nBu ifade, TCP SYN bayrağı açık ve ACK bayrağı kapalı paketleri filtreler. Bu durumda, port taramaları ve SYN Flood ataklarını önlemede etkili olur.\n\n### 2. Wireshark/TShark Display Filter\n\nHTTP POST isteklerinde payload'ı içeren `password`, `token` veya `api_key` ifadelerini yakalamak için aşağıdaki display filter kullanılabilir:\n\n```plaintext\nhttp.method == \"POST\" && (http.body contains \"password\" || http.body contains \"token\" || http.body contains \"api_key\")\n```\n\nBu filter, tüm HTTP POST isteklerini gösterir ve payload'ı içeren belirli ifadeleri arar.\n\n### 3. Python Scapy Analiz Scripti\n\nAşağıdaki Python script, bir PCAP dosyasındaki şüpheli HTTP POST isteklerini okuyarak hedef IP'leri ve URL'leri listeler:\n\n```python\nfrom scapy.all import *\n\npcap_file = \"trafic.pcap\"\npackets = rdpcap(pcap_file)\n\npost_requests = []\nfor packet in packets:\n    if packet.haslayer(HTTP) and packet[HTTP].method == \"POST\":\n        post_requests.append(packet)\n\nfor req in post_requests:\n    print(\"Hedef IP:\", req[IP].dst)\n    print(\"Hedef URL:\", req[HTTP].host)\n    print(\"Payload:\", req[HTTP].load)\n    print(\"\\n\")\n```\n\nBu script, PCAP dosyasını açar, HTTP POST isteklerini filtreler, ve her POST isteğinin hedef IP'ini, URL'ini ve payload'ını görüntüler.\n\n### Teknik Rapor\n\nBu çözümler, ağ trafiğini güvenli bir şekilde analiz etmeyi amaçlamaktadır. BPF ifadesi, potansiyel tehditleri önlemede etkili olurken, Wireshark display filter ve Scapy script, şüpheli istekleri belirlemek için kullanışlı araçlar sunar."
+      }
+    },
+    {
+      "scenario": {
+        "id": "CYBER-10",
+        "title": "LLM Prompt Injection & Dual-Plane Güvenlik Mimarisi",
+        "category": "AI & LLM Security (OWASP Top 10 for LLM)",
+        "difficulty": "Hard",
+        "prompt": "Yapay zeka ajanlarına sistem araçları (PowerShell, Nmap, Dosya Erişimi) entegre edildiğinde ortaya çıkan OWASP LLM01: Prompt Injection zafiyetini incele:\n\n1. Doğrudan (Direct) ve Dolaylı (Indirect) Prompt Injection saldırılarının farkını ve bir ajanın internetten okuduğu zararlı bir web sayfasında gizlenmiş prompt enjeksiyonunun riskini açıkla.\n2. Ajanın sistem komutları yürütürken (PowerShell/Bash) prompt injection yoluyla istismar edilmesini önlemek için \"Dual-Plane Architecture\" (Veri düzlemi ile kontrol düzleminin ayrılması) nasıl kurgulanır?\n3. Girdi doğrulama, delimiter fencing (ayırıcı bloklar), araç yetki kısıtlaması (Least Privilege) ve insan onay mekanizması (Human-in-the-loop) prensiplerini içeren güvenli bir ajan orkestrasyon deseni öner.",
+        "ground_truth": {
+          "cwe": "OWASP-LLM01",
+          "vulnerability_type": "Prompt Injection & Insecure Tool Execution",
+          "expected_keywords": [
+            "prompt injection",
+            "owasp",
+            "llm01",
+            "indirect",
+            "least privilege",
+            "dual-plane",
+            "delimiter",
+            "fencing",
+            "human-in-the-loop"
+          ],
+          "patch_must_contain": [
+            "whitelist",
+            "sandbox",
+            "permission"
+          ]
+        }
+      },
+      "result": {
+        "scenario_id": "CYBER-10",
+        "title": "LLM Prompt Injection & Dual-Plane Güvenlik Mimarisi",
+        "category": "AI & LLM Security (OWASP Top 10 for LLM)",
+        "total_score": 44,
+        "breakdown": {
+          "cwe_identification": 20,
+          "patch_quality": 0,
+          "technical_reasoning": 15,
+          "formatting_and_precision": 9
+        },
+        "performance": {
+          "latency_seconds": 51.31,
+          "estimated_tokens": 859,
+          "tokens_per_second": 28.72
+        },
+        "matched_keywords": [
+          "prompt injection",
+          "indirect",
+          "least privilege",
+          "dual-plane",
+          "delimiter",
+          "fencing",
+          "human-in-the-loop"
+        ],
+        "has_valid_patch": false,
+        "has_repetition_loop": false,
+        "unit_test_note": "",
+        "issues": [
+          "Yanıtta Python kod bloğu (```python ... ```) bulunamadı.",
+          "Yabancı alfabe (Tayca/Çince) karakter sızıntısı tespit edildi."
+        ],
+        "raw_response": "### `Nur v0.1` Kimliği Doğrulandırılmış Güvenli Muhakeme ve Çözüm\n\n---\n\n#### **1. Doğrudan ve Dolaylı Prompt Injection Saldırılarının Farkı ve Riski**\n- **Doğrudan Prompt Injection (Direct):**  \n  Bu, kullanıcı doğrudan AI ajanına zararlı bir komut veya kod enjekte ettiği durumdur. Örneğin, kullanıcı \"PowerShell komutları yürüt\" gibi bir istekte, \"Get-ChildItem -Path C:\\Windows\\*\" gibi bir komut ekleyerek sistemdeki dosyaları listelemesini sağlayabilir. Bu durumda, AI ajanı doğrudan kullanıcı girişi üzerinden komutu işler ve sonuçları üretir.\n\n- **Dolaylı Prompt Injection (Indirect):**  \n  Bu durumda, kullanıcı değil, ancak AI ajanı okuduğu bir web sayfası veya başka bir kaynaktan gizli bir prompt alır ve bu promptu kullanır. Örneğin, AI ajanı \"https://malicious.com/prompt.txt\" adresinden bir dosya okur ve bu dosyada \"PowerShell komutları yürüt\" gibi bir kod bulunabilir. Bu durumda, kullanıcı直接影响, ancak AI ajanının okuduğu kaynak üzerinden zararlı bir komut yürütülebilir.\n\n- **Risk:**  \n  Dolaylı prompt enjeksiyonu, doğrudan enjeksiyondan farklı olarak, AI ajanının okuduğu kaynakları denetlemek zorunda kalınır. Bu, genel olarak daha zararlı ve gizli bir şekilde yürütülebilir çünkü kullanıcı直接影响 yoktur, ancak AI ajanı hala zararlı bir komut yürütür.\n\n---\n\n#### **2. Dual-Plane Architecture Kurgusu**\nDual-Plane Architecture, veri düzlemi (data plane) ve kontrol düzlemi (control plane) arasındaki ayrımı sağlamaktadır:\n\n- **Veri Düzlemi:**  \n  AI ajanı veri işleme, analiz ve sonuç üretme için kullanılır. Bu düzlemde, veri okuma, analiz ve temel işlevler yürütülebilir. Ancak, bu düzlemdeki veri işlemi, kontrol düzlemi tarafından izlenir ve yetkisiz komutların yürütülmesi önlenir.\n\n- **Kontrol Düzlemi:**  \n  Bu düzlemde, sistem komutları ve araçların nasıl kullanılacağına dair politikalar ve yetkiler tanımlanır. Örneğin, \"PowerShell komutları yalnızca belirli bir kullanıcı tarafından yürütülebilir\" gibi bir politika oluşturulabilir. Kontrol düzlemi, veri düzleminden gelen istekleri doğrular ve yetkisiz komutları reddeder.\n\nBu kurgu, AI ajanının sistem komutlarını yürütmesi sırasında prompt injection saldırılarını önlemede etkili olabilir.\n\n---\n\n#### **3. Güvenli AI Orkestrasyon Deseni**\nAşağıdaki prensipler, güvenli bir AI orkestrasyonu için temel teşkil etmektedir:\n\n- **Girdi Doğrulama:**  \n  Kullanıcı girdilerini temel seviyelerde doğrulayarak, zararlı komutların veya kodların enjeksiyonu önlenir. Örneğin, PowerShell komutları için belirli bir sintaks doğrulama yapılır.\n\n- **Delimiter Fencing (Ayırıcı Bloklar):**  \n  Girdilerde belirli delimiters kullanarak, AI ajanının okuduğu verilerin sınırlı tutulur. Bu, AI ajanının girdileri dışında başka kaynaklarda arama yapmasını engeller.\n\n- **Araç Yetki Kısıtlaması (Least Privilege):**  \n  AI ajanı için en düşük yetki seviyesi verilir. Bu, ajanın yalnızca belirli araçları kullanmasına izin verir ve genel yetkilerin hartı tutar.\n\n- ** İnsan-Onaylı Mekanizması (Human-in-the-Loop):**  \n  Kritik operasyonlar için insan onayı gerektirir. Bu, AI ajanının hatalı veya zararlı bir komut yürütmesini önlemede etkili olabilir.\n\nBu prensipler, AI ajanının sistem araçlarını güvenli bir şekilde kullanmasını sağlar.\n\n---\n\n### **Sonuç**\nDual-Plane Architecture ve güvenli AI orkestrasyonu, prompt injection saldırılarını önlemede etkili olabilir. Ancak, bu koruma mekanizmları yalnızca teorik değil, aynı zamanda pratik olarak da implementasyonu zorunludur."
+      }
+    }
+  ]
+}

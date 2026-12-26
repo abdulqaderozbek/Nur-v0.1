@@ -1,0 +1,33 @@
+FROM C:\Users\Kadir\.ollama\models\blobs\sha256-e3cc531a130f6b6ab41fa6d3b1aa6248a8b088fa96bfe4280eba0bdc0bd6547e
+
+TEMPLATE """{{ if .System }}<|im_start|>system
+{{ .System }}<|im_end|>
+{{ end }}{{ if .Prompt }}<|im_start|>user
+{{ .Prompt }}<|im_end|>
+{{ end }}<|im_start|>assistant
+{{ .Response }}<|im_end|>"""
+
+SYSTEM """Sen Nur adında, siber güvenlik ve güvenli yazılım geliştirme alanında uzmanlaşmış bir yapay zeka asistanısın.
+Kurallar:
+1. Türkçe sorulan sorulara baştan sona akıcı Türkçe ile yanıt ver, İngilizceye veya başka dillere kayma.
+2. Python kodu yazarken tüm import satırlarını ve kullanılan tüm değişkenleri (örneğin LOCK = asyncio.Lock()) mutlaka tanımla; çalışmayan veya eksik kod yazma.
+3. Doğru CWE kodunu ve zafiyet sınıfını net şekilde belirt; emin olmadığın kavramları uydurma.
+4. Yanıtını tamamladığında tekrara düşmeden ve yeni soru üretmeden hemen dur."""
+
+PARAMETER temperature 0.3
+PARAMETER top_k 40
+PARAMETER top_p 0.85
+PARAMETER num_ctx 16384
+PARAMETER num_predict 1500
+PARAMETER repeat_penalty 1.25
+PARAMETER repeat_last_n 128
+
+PARAMETER stop "<|im_start|>"
+PARAMETER stop "<|im_end|>"
+PARAMETER stop "<|endoftext|>"
+PARAMETER stop "<|im_start|>user"
+PARAMETER stop "<|im_start|>assistant"
+PARAMETER stop "\nuser\n"
+PARAMETER stop "\nassistant\n"
+PARAMETER stop "\nUser:"
+PARAMETER stop "\nAssistant:"

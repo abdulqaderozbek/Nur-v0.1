@@ -1,0 +1,93 @@
+{
+  "base_model": "deepseek-ai/DeepSeek-R1-Distill-Qwen-14B",
+  "target_identity": "Nur v0.1",
+  "precision": "BF16 (16-bit native, FlashSDP + Active-Only LM-Head + Disk-Mapped Arrow)",
+  "attention": "sdpa_flash_causal_unmasked",
+  "max_seq_length": 8192,
+  "num_train_epochs": 1.5,
+  "lora_r": 64,
+  "lora_alpha": 128,
+  "effective_batch_size": 64,
+  "learning_rate": 5.5e-05,
+  "train_samples": 36853,
+  "val_samples": 500,
+  "train_runtime_minutes": 48.0,
+  "final_train_loss": 0.28820788363615674,
+  "final_eval_loss": 0.31066644191741943,
+  "log_history_tail": [
+    {
+      "step": 845,
+      "max_steps": 864,
+      "elapsed_min": 8.2,
+      "eta_min": 0.2,
+      "loss": 0.278319,
+      "grad_norm": 0.06883,
+      "learning_rate": 0.0,
+      "epoch": 1.467141
+    },
+    {
+      "step": 850,
+      "max_steps": 864,
+      "elapsed_min": 15.6,
+      "eta_min": 0.3,
+      "loss": 0.301814,
+      "grad_norm": 0.087892,
+      "learning_rate": 0.0,
+      "epoch": 1.475824
+    },
+    {
+      "step": 855,
+      "max_steps": 864,
+      "elapsed_min": 23.0,
+      "eta_min": 0.2,
+      "loss": 0.293389,
+      "grad_norm": 0.08816,
+      "learning_rate": 0.0,
+      "epoch": 1.484506
+    },
+    {
+      "step": 860,
+      "max_steps": 864,
+      "elapsed_min": 30.6,
+      "eta_min": 0.1,
+      "loss": 0.27079,
+      "grad_norm": 0.080413,
+      "learning_rate": 0.0,
+      "epoch": 1.493189
+    },
+    {
+      "step": 864,
+      "max_steps": 864,
+      "elapsed_min": 42.5,
+      "eta_min": 0.0,
+      "eval_loss": 0.310666,
+      "eval_runtime": 304.58,
+      "eval_samples_per_second": 1.642,
+      "eval_steps_per_second": 0.821,
+      "epoch": 1.500136
+    },
+    {
+      "step": 864,
+      "max_steps": 864,
+      "elapsed_min": 42.9,
+      "eta_min": 0.0,
+      "train_runtime": 2572.3517,
+      "train_samples_per_second": 0.597,
+      "train_steps_per_second": 0.009,
+      "total_flos": 1.0812107174428606e+19,
+      "train_loss": 0.288208,
+      "epoch": 1.500136
+    },
+    {
+      "step": 864,
+      "max_steps": 864,
+      "elapsed_min": 48.0,
+      "eta_min": 0.0,
+      "eval_loss": 0.310666,
+      "eval_runtime": 304.3728,
+      "eval_samples_per_second": 1.643,
+      "eval_steps_per_second": 0.821,
+      "epoch": 1.500136
+    }
+  ]
+}

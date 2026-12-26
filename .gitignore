@@ -1,0 +1,54 @@
+# ==========================================================
+# Nur v0.1 — Security, Privacy & Binary Exclusion Rules
+# ==========================================================
+
+# Private / personal folders & credentials (NEVER track)
+cv/
+.env
+.env.*
+*.pem
+*.key
+*token*
+*secret*
+*credentials*
+
+# Python virtual environments & caches
+venv/
+.venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+unsloth_compiled_cache/
+
+# Local binaries, raw datasets & heavy weight artifacts (hosted on Hugging Face: tenseai/Nur-v0.1)
+tools/
+data/
+*.gguf
+*.safetensors
+*.bin
+*.pt
+*.pth
+*.tar.gz
+*.zip
+*.pcap
+*.log
+
+# Outputs directory: ignore everything except Modelfile_nur_v0.1 & verified v0.1 JSON metrics
+outputs/*
+!outputs/gguf/
+outputs/gguf/*
+!outputs/gguf/Modelfile_nur_v0.1
+!outputs/reports_v01/
+outputs/reports_v01/*
+!outputs/reports_v01/training_report_v01.json
+!outputs/reports_v01/dataset_stats_v01.json
+!outputs/reports_v01/train_metrics_v01.json
+!outputs/reports_v01/local_verification_v01.json
+
+# Ephemeral runtime workspaces & legacy pre-v0.1 reports
+reports/agent_workspace/
+reports/scans/
+reports/CYBERSEC_BENCHMARK_NUR_VS_FRONTIER.md
+reports/OVERNIGHT_V2_COMPLETE_REPORT.md
+reports/SECURITY_AUDIT_REPORT_*.md

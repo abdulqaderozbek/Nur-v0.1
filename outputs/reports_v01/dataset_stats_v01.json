@@ -1,0 +1,27 @@
+{
+  "total_verified_think_samples": 37353,
+  "train_samples": 36853,
+  "val_samples": 500,
+  "think_tag_compliance_rate": 1.0,
+  "bucket_distribution": {
+    "B_senior_code_math": 24299,
+    "D_nur_v01_identity": 2637,
+    "C1_multiturn_correction": 755,
+    "A_security_vuln_patch": 8148,
+    "A_senior_5langs_sec": 1469,
+    "C2_reveng_crypto_sat_unsat": 45
+  },
+  "language_distribution": {
+    "rust": 3984,
+    "python": 2194,
+    "c": 2463,
+    "general_algo": 48,
+    "sec_math": 20908,
+    "cpp": 2343,
+    "en": 782,
+    "tr": 1855,
+    "javascript": 771,
+    "go": 1966,
+    "other": 39
+  }
+}
