@@ -1,6 +1,6 @@
 # ============================================================
 # Nur-CyberSec v2 — %100 Gerçek Dünya QLoRA Konfigürasyonu
-# Donanım: NVIDIA RTX 3060 12GB | 16GB RAM
+# Donanım: Yerel CUDA GPU | 16GB RAM
 # Temel Model: unsloth/Qwen2.5-Coder-7B-Instruct-bnb-4bit
 # Veri Seti: 9,664 Gerçek Dünya (MITRE CWE, ETH SVEN, CIRCL, OSV, OWASP, CISA) + Güçlü Nur Kimliği
 # ============================================================

@@ -532,7 +532,7 @@ def main():
         return
 
     bf16_map = None
-    model_label = f"{args.model} (Compressed Q4_K_M GGUF — Local RTX 3060 12GB)"
+    model_label = f"{args.model} (Compressed Q4_K_M GGUF — Local Yerel CUDA GPU"
     if args.from_bf16_json:
         with open(args.from_bf16_json, "r", encoding="utf-8") as f:
             bf16_payload = json.load(f)

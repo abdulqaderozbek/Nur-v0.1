@@ -1,7 +1,7 @@
 """
 Nur-CyberSec v3 — Autonomous Reasoning, SAST & Tool-Calling Agent Layer (Qwen3-14B Edition)
 Capabilities:
-- Native Step-by-Step Mathematical & Architectural Reasoning (<think> stream) on RTX 3060 12GB
+- Native Step-by-Step Mathematical & Architectural Reasoning (<think> stream) on Yerel CUDA GPU
 - Static Code Security Analyzer (SAST) across C/C++, JS/Node.js, Python, SQL, PHP, Go, Java + 947 MITRE CWEs
 - Smart Multi-Turn Memory (preserves history on follow-up corrections, isolates context on brand-new code problems)
 - Integrated CMD Shell (cmd.exe) & Autonomous Python 3.12 Code Execution Sandbox
@@ -22,7 +22,7 @@ from framework.sast_engine import StaticCodeAuditEngine
 
 OLLAMA_URL = "http://127.0.0.1:11434"
 MODEL_NAME = "nur:latest"
-CTX_SIZE = 8192  # Fits 100% of Qwen3-14B + Q8_0 KV cache inside 12GB RTX 3060 VRAM with zero CPU spill
+CTX_SIZE = 8192  # Fits 100% of Qwen3-14B + Q8_0 KV cache inside 12GB Yerel GPU VRAM with zero CPU spill
 
 TOOL_CATALOG_PROMPT = """Sen Nur adında, araç ve kod çalıştırabilen otonom siber güvenlik ajanısın.
 Kullanıcının son mesajını analiz et ve aşağıdaki araçlardan hangilerinin çalıştırılması gerektiğine karar ver.

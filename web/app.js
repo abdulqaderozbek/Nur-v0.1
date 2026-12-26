@@ -6,7 +6,7 @@
 
 const OLLAMA_HOST = "http://127.0.0.1:11434";
 const MODEL_NAME = "nur:latest";
-const CONTEXT_WINDOW = 8192; // 8K Q8_0 Flash-Attn -> Fits 100% of Qwen3-14B in 12GB RTX 3060 VRAM
+const CONTEXT_WINDOW = 8192; // 8K Q8_0 Flash-Attn -> Fits 100% of Qwen3-14B in 12GB Yerel GPU VRAM
 
 // Mode Definitions & System Prompts (Aligned with Nur-CyberSec v2 Real-World Weights)
 const PROMPTS = {

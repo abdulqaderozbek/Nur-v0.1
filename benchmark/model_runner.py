@@ -1,7 +1,7 @@
 """
 Nur-CyberSec Real Model Runner
 Executes live benchmark queries against:
-1. Nur v0.1 (`nur:0.1` / `nur:latest` — Live local Ollama API on RTX 3060 12GB)
+1. Nur v0.1 (`nur:0.1` / `nur:latest` — Live local Ollama API on Yerel CUDA GPU
 2. External Models (ONLY when real API keys are configured — zero fake/simulated scores).
 """
 
@@ -15,7 +15,7 @@ NUR_MODEL = "nur:0.1"
 
 
 class NurModelRunner:
-    """Runs live raw queries against the local Ollama instance on RTX 3060, preserving native <think>...</think>."""
+    """Runs live raw queries against the local Ollama instance on Yerel GPU, preserving native <think>...</think>."""
 
     def __init__(self, ollama_url: str = OLLAMA_URL, model: str = NUR_MODEL):
         self.ollama_url = ollama_url

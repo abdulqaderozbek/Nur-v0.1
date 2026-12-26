@@ -1,7 +1,7 @@
 """
 Nur-CyberSec: Asynchronous Security Validation & Patching Framework
 Pure Python + aiohttp Multi-Agent Security Orchestration Engine.
-Optimized for RTX 3060 12GB & 16GB RAM using a single local Ollama instance (nur:latest).
+Optimized for Yerel CUDA GPU & 16GB RAM using a single local Ollama instance (nur:latest).
 
 Pipeline:
 1. Recon_Task: Discovers endpoints & service footprint (Nmap, PowerShell, Stealth HTTP).
@@ -725,7 +725,7 @@ async def main():
     print("=" * 70)
     print(f"[*] Hedef Laboratuvar : {args.target}")
     print(f"[*] Yapay Zeka Motoru : {MODEL_NAME} (Ollama)")
-    print(f"[*] Donanım Optimize  : RTX 3060 12GB (Sıralı Ajan Mimarisi)")
+    print(f"[*] Donanım Optimize  : Yerel CUDA GPU (Sıralı Ajan Mimarisi)")
     print("=" * 70 + "\n")
 
     framework = SecurityValidationFramework()

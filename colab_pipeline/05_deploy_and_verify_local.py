@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """
-Phase 6: Local RTX 3060 (12 GB) Deployment of Nur v0.1 (`nur:0.1` & `nur:latest`),
+Phase 6: Local Yerel CUDA GPU Deployment of Nur v0.1 (`nur:0.1` & `nur:latest`),
 5/5 System-Promptless Identity Stress Test, 5-Language (Python, Go, C++, C, Rust) Security Audit Test,
 and 10-Scenario Real Benchmark Verification.
 """

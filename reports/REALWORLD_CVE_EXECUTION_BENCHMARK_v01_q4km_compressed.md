@@ -1,7 +1,7 @@
 # 🛡️ Nur v0.1 — Gerçek Dünya CVE & Canlı Derleyici/PoC Doğrulama Raporu (`v01_q4km_compressed`)
 
 - **Tarih:** 2026-12-26 13:40:46
-- **Model:** `nur:0.1 (Compressed Q4_K_M GGUF — Local RTX 3060 12GB)`
+- **Model:** `nur:0.1 (Compressed Q4_K_M GGUF — Local Yerel CUDA GPU`
 - **Gerçek Dünya CVE Ortalaması:** **`37.7 / 100`**
 - **Doğal `<think>...</think>` Muhakeme Oranı:** **`%100.0`**
 - **Doğrulama Yöntemi:** Sıfır simülasyon — üretilen yamalar `MSVC 2022 cl.exe (C++17)`, `rustc -O (--release)`, `python.exe` ve `node.exe` ile gerçek derleyici ve canlı Exploit PoC girdilerine karşı çalıştırılmıştır.

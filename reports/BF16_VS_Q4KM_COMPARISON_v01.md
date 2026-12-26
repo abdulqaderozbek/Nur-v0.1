@@ -7,7 +7,7 @@
 
 | Ölçüt | **Sıkıştırılmamış (`16-Bit BF16`)** | **Sıkıştırılmış (`4-Bit Q4_K_M` GGUF)** | Fark / Koruma Oranı |
 |:---|:---:|:---:|:---:|
-| **Çalıştığı Donanım** | Colab `NVIDIA A100-SXM4-80GB` | Yerel `NVIDIA GeForce RTX 3060 12GB` | Bulut -> %100 Yerel |
+| **Çalıştığı Donanım** | Colab `NVIDIA A100-SXM4-80GB` | Yerel `Yerel CUDA GPU` | Bulut -> %100 Yerel |
 | **Model Boyutu / VRAM** | `27.52 GiB` | `8.371 GB` GGUF (~9.8 GB VRAM) | **%69.6 Bellek Tasarrufu** |
 | **Sistem-Promptsuz `Nur v0.1` Kimlik (`5/5`)** | **`5/5`** | **`5/5`** | Ağırlık Düzeyi Kimlik Kilidi |
 | **Doğal `<think>...</think>` Oranı** | **`%83.3`** | **`%100.0`** | Muhakeme Zinciri |

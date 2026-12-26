@@ -2,7 +2,7 @@
 """
 Generates 100% Real-Measurement Head-to-Head Comparison Report:
   1. Uncompressed 16-Bit BF16 (`27.52 GiB`, Colab NVIDIA A100-SXM4-80GB)
-  2. Compressed 4-Bit Q4_K_M GGUF (`8.371 GB`, Local NVIDIA GeForce RTX 3060 12GB via Ollama `nur:0.1`)
+  2. Compressed 4-Bit Q4_K_M GGUF (`8.371 GB`, Local Yerel CUDA GPU via Ollama `nur:0.1`)
 Zero simulated or hardcoded numbers — reads only the live compiler/PoC JSON outputs!
 """
 import json
@@ -38,7 +38,7 @@ def main():
         "",
         "| Ölçüt | **Sıkıştırılmamış (`16-Bit BF16`)** | **Sıkıştırılmış (`4-Bit Q4_K_M` GGUF)** | Fark / Koruma Oranı |",
         "|:---|:---:|:---:|:---:|",
-        f"| **Çalıştığı Donanım** | Colab `{bf16_raw.get('gpu', 'A100-SXM4-80GB')}` | Yerel `NVIDIA GeForce RTX 3060 12GB` | Bulut -> %100 Yerel |",
+        f"| **Çalıştığı Donanım** | Colab `{bf16_raw.get('gpu', 'A100-SXM4-80GB')}` | Yerel `Yerel CUDA GPU` | Bulut -> %100 Yerel |",
         f"| **Model Boyutu / VRAM** | `{bf16_raw.get('vram_allocated_gib', 27.52)} GiB` | `8.371 GB` GGUF (~9.8 GB VRAM) | **%69.6 Bellek Tasarrufu** |",
         f"| **Sistem-Promptsuz `Nur v0.1` Kimlik (`5/5`)** | **`{bf16_raw.get('identity_passed', '5/5')}`** | **`{q4_id.get('identity_passed', 'N/A')}`** | Ağırlık Düzeyi Kimlik Kilidi |",
         f"| **Doğal `<think>...</think>` Oranı** | **`%{bf16_eval['think_rate_pct']}`** | **`%{q4_eval['think_rate_pct']}`** | Muhakeme Zinciri |",

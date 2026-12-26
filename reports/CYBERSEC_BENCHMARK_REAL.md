@@ -1,7 +1,7 @@
 # 🛡️ Nur v0.1 (`nur:0.1`) Gerçek Benchmark Raporu (Sıfır Simülasyon)
 
 **Test Tarihi:** 2026-12-26 13:49:58  
-**Model:** `nur:0.1` (Nur v0.1 Q4_K_M — RTX 3060 12GB / Ollama)  
+**Model:** `nur:0.1` (Nur v0.1 Q4_K_M — Yerel CUDA GPU / Ollama)  
 **Ortalama Gerçek Puan:** **68.2 / 100**  
 **Ortalama Gecikme / Hız:** 55.15s / 28.7 tok/s  
 **Tekrar Döngüsü Tespit Edilen:** 0 / 10 senaryo  

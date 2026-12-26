@@ -1,6 +1,6 @@
 {
   "timestamp": "2026-12-26T13:40:46.665912",
-  "model": "nur:0.1 (Compressed Q4_K_M GGUF — Local RTX 3060 12GB)",
+  "model": "nur:0.1 (Compressed Q4_K_M GGUF — Local Yerel CUDA GPU",
   "average_score": 37.7,
   "think_rate_pct": 100.0,
   "cases": [

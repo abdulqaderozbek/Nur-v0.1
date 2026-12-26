@@ -45,7 +45,7 @@ def main():
     print("   NUR-CYBERSEC: GERÇEK SİBER GÜVENLİK BENCHMARK TESTİ (SIFIR SİMÜLASYON)")
     print("=" * 80)
     print(f"[*] Tarih         : {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}")
-    print(f"[*] Model         : Nur v0.1 (nur:0.1 / Ollama RTX 3060 12GB)")
+    print(f"[*] Model         : Nur v0.1 (nur:0.1 / Ollama Yerel CUDA GPU")
     print(f"[*] Doğrulama     : AST Kapsam Kontrolü + Canlı Unit Test + Döngü/Çöp Tespiti")
     print(f"[*] Senaryo Sayısı: {len(scenarios)}")
     print("=" * 80 + "\n")
@@ -146,7 +146,7 @@ def main():
         "# 🛡️ Nur-CyberSec Gerçek Benchmark Raporu (Sıfır Simülasyon)",
         "",
         f"**Test Tarihi:** {datetime.now().strftime('%Y-%m-%d %H:%M:%S')}  ",
-        f"**Model:** `nur:0.1` (Nur v0.1 — RTX 3060 12GB / Ollama)  ",
+        f"**Model:** `nur:0.1` (Nur v0.1 — Yerel CUDA GPU / Ollama)  ",
         f"**Ortalama Gerçek Puan:** **{avg_score} / 100**  ",
         f"**Ortalama Gecikme / Hız:** {avg_lat}s / {avg_tps} tok/s  ",
         f"**Tekrar Döngüsü Tespit Edilen:** {loops_detected} / {len(scenarios)} senaryo  ",
