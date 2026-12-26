@@ -1,18 +1,15 @@
 /**
- * Nur v0.1 — Minimal Antigravity-Style Workspace Client
- * Clean editorial layout, collapsible "Thought for Xs" reasoning, inline tool steps,
- * multi-conversation persistence, and zero visual clutter.
+ * Nur — Sade, Kullanıcı Dostu Sohbet Arayüzü
+ * Sıfır teknik karmaşa, sıfır ham JSON, varsayılan olarak kapalı düşünme satırı.
  */
 
-const STORAGE_KEY = "nur_v01_conversations";
+const STORAGE_KEY = "nur_simple_conversations_v5";
 
 let conversations = [];
 let activeConvId = null;
-let agentToolsEnabled = true;
 let isGenerating = false;
 let abortController = null;
 
-// DOM references
 const sidebar = document.getElementById("sidebar");
 const collapseSidebarBtn = document.getElementById("collapseSidebarBtn");
 const openSidebarBtn = document.getElementById("openSidebarBtn");
@@ -26,23 +23,6 @@ const promptInput = document.getElementById("promptInput");
 const sendBtn = document.getElementById("sendBtn");
 const sendIcon = document.getElementById("sendIcon");
 const stopIcon = document.getElementById("stopIcon");
-const speedReadout = document.getElementById("speedReadout");
-const modeToggleBtn = document.getElementById("modeToggleBtn");
-const modeDot = document.getElementById("modeDot");
-const modeLabel = document.getElementById("modeLabel");
-const insertCodeBtn = document.getElementById("insertCodeBtn");
-const exportBtn = document.getElementById("exportBtn");
-
-// Settings
-const settingsBtn = document.getElementById("settingsBtn");
-const closeSettingsBtn = document.getElementById("closeSettingsBtn");
-const settingsModal = document.getElementById("settingsModal");
-const tempInput = document.getElementById("tempInput");
-const tempVal = document.getElementById("tempVal");
-const topPInput = document.getElementById("topPInput");
-const topPVal = document.getElementById("topPVal");
-const maxTokInput = document.getElementById("maxTokInput");
-const maxTokVal = document.getElementById("maxTokVal");
 
 function uid() {
     return Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -61,10 +41,10 @@ function renderMarkdown(md) {
     const codeBlocks = [];
     let text = md.replace(/```([a-zA-Z0-9_+#-]*)\n([\s\S]*?)```/g, (_, lang, code) => {
         const idx = codeBlocks.length;
-        const label = (lang || "code").trim().toLowerCase();
+        const label = (lang || "kod").trim().toLowerCase();
         codeBlocks.push(
             `<div class="code-card">` +
-                `<div class="code-head"><span>${escapeHtml(label)}</span><button class="copy-code-btn" type="button">Copy</button></div>` +
+                `<div class="code-head"><span>${escapeHtml(label)}</span><button class="copy-code-btn" type="button">Kopyala</button></div>` +
                 `<pre><code>${escapeHtml(code.replace(/\n$/, ""))}</code></pre>` +
             `</div>`
         );
@@ -72,25 +52,21 @@ function renderMarkdown(md) {
     });
 
     text = escapeHtml(text);
-
-    // Inline code
     text = text.replace(/`([^`\n]+)`/g, '<code class="inline-code">$1</code>');
-    // Headings
     text = text.replace(/^####\s+(.+)$/gm, "<h4>$1</h4>");
     text = text.replace(/^###\s+(.+)$/gm, "<h3>$1</h3>");
     text = text.replace(/^##\s+(.+)$/gm, "<h2>$1</h2>");
     text = text.replace(/^#\s+(.+)$/gm, "<h1>$1</h1>");
-    // Bold & italic
     text = text.replace(/\*\*([^*]+)\*\*/g, "<strong>$1</strong>");
     text = text.replace(/\*([^*\n]+)\*/g, "<em>$1</em>");
-    // Blockquotes
     text = text.replace(/^&gt;\s?(.+)$/gm, "<blockquote>$1</blockquote>");
-    // Bullet lists
-    text = text.replace(/^(?:-|\*)\s+(.+)$/gm, "<li>$1</li>");
-    text = text.replace(/(<li>[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
+    text = text.replace(/^(?:-|\*)\s+(.+)$/gm, '<li class="ul-li">$1</li>');
+    text = text.replace(/(<li class="ul-li">[\s\S]*?<\/li>)/g, "<ul>$1</ul>");
     text = text.replace(/<\/ul>\s*<ul>/g, "");
+    text = text.replace(/^\d+\.\s+(.+)$/gm, '<li class="ol-li">$1</li>');
+    text = text.replace(/(<li class="ol-li">[\s\S]*?<\/li>)/g, "<ol>$1</ol>");
+    text = text.replace(/<\/ol>\s*<ol>/g, "");
 
-    // Paragraphs
     const blocks = text.split(/\n{2,}/);
     text = blocks.map(b => {
         const t = b.trim();
@@ -101,7 +77,6 @@ function renderMarkdown(md) {
         return `<p>${t.replace(/\n/g, "<br>")}</p>`;
     }).join("\n");
 
-    // Restore code blocks
     text = text.replace(/\x00CODEBLOCK_(\d+)\x00/g, (_, i) => codeBlocks[Number(i)] || "");
     return text;
 }
@@ -114,8 +89,8 @@ function bindCopyButtons(container) {
             const codeEl = btn.closest(".code-card")?.querySelector("code");
             if (!codeEl) return;
             navigator.clipboard.writeText(codeEl.textContent || "");
-            btn.textContent = "Copied";
-            setTimeout(() => { btn.textContent = "Copy"; }, 1400);
+            btn.textContent = "Kopyalandı";
+            setTimeout(() => { btn.textContent = "Kopyala"; }, 1400);
         });
     });
 }
@@ -151,7 +126,7 @@ function createNewConversation(render = true) {
     if (existingEmpty) {
         activeConvId = existingEmpty.id;
     } else {
-        const conv = { id: uid(), title: "New Conversation", turns: [], updatedAt: Date.now() };
+        const conv = { id: uid(), title: "Yeni Sohbet", turns: [], updatedAt: Date.now() };
         conversations.unshift(conv);
         activeConvId = conv.id;
         saveConversations();
@@ -182,7 +157,7 @@ function renderSidebar() {
     conversations.forEach(c => {
         const row = document.createElement("div");
         row.className = "conv-item" + (c.id === activeConvId ? " active" : "");
-        row.innerHTML = `<span class="conv-item-title">${escapeHtml(c.title)}</span><button class="conv-del-btn" title="Sil">×</button>`;
+        row.innerHTML = `<span class="conv-item-title">${escapeHtml(c.title)}</span><button class="conv-del-btn" type="button" title="Sohbeti sil">×</button>`;
         row.addEventListener("click", () => {
             if (isGenerating || activeConvId === c.id) return;
             activeConvId = c.id;
@@ -196,7 +171,7 @@ function renderSidebar() {
 
 function renderActiveConversation() {
     const conv = getActiveConv();
-    convTitle.textContent = conv ? conv.title : "New Conversation";
+    convTitle.textContent = conv ? conv.title : "Yeni Sohbet";
     chatColumn.querySelectorAll(".turn-user, .turn-assistant").forEach(el => el.remove());
 
     if (!conv || conv.turns.length === 0) {
@@ -212,16 +187,8 @@ function renderActiveConversation() {
             const els = createAssistantDom();
             if (turn.think) {
                 els.thoughtWrap.classList.remove("hidden");
-                els.thoughtLabel.textContent = turn.thinkSeconds ? `Thought for ${turn.thinkSeconds}s` : "Thought";
+                els.thoughtLabel.textContent = turn.thinkSeconds ? `${turn.thinkSeconds} sn düşünüldü` : "Düşünme süreci";
                 els.thoughtBody.textContent = turn.think;
-            }
-            if (turn.tools && turn.tools.length) {
-                els.toolsList.classList.remove("hidden");
-                turn.tools.forEach(t => {
-                    const step = createToolStepDom(t.label, true, t.elapsed);
-                    step.querySelector(".tool-step-body").textContent = t.output || "";
-                    els.toolsList.appendChild(step);
-                });
             }
             els.prose.innerHTML = renderMarkdown(turn.content || "");
             bindCopyButtons(els.prose);
@@ -242,10 +209,10 @@ function createAssistantDom() {
     const wrap = document.createElement("div");
     wrap.className = "turn-assistant";
     wrap.innerHTML = `
-        <div class="tools-list hidden"></div>
         <div class="thought-wrap hidden">
             <button class="thought-toggle" type="button">
-                <span class="thought-label">Thinking...</span>
+                <span class="working-dot"></span>
+                <span class="thought-label">Düşünüyor...</span>
                 <svg class="chev" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <polyline points="9 18 15 12 9 6"/>
                 </svg>
@@ -256,35 +223,20 @@ function createAssistantDom() {
     `;
     const thoughtWrap = wrap.querySelector(".thought-wrap");
     const thoughtToggle = wrap.querySelector(".thought-toggle");
-    thoughtToggle.addEventListener("click", () => thoughtWrap.classList.toggle("open"));
+    thoughtToggle.addEventListener("click", () => {
+        if (thoughtWrap.dataset.hasThink === "1") {
+            thoughtWrap.classList.toggle("open");
+        }
+    });
 
     chatColumn.appendChild(wrap);
     return {
         wrap,
-        toolsList: wrap.querySelector(".tools-list"),
         thoughtWrap,
         thoughtLabel: wrap.querySelector(".thought-label"),
         thoughtBody: wrap.querySelector(".thought-body"),
         prose: wrap.querySelector(".assistant-prose"),
     };
-}
-
-function createToolStepDom(label, done = false, elapsed = "") {
-    const el = document.createElement("div");
-    el.className = "tool-step" + (done ? " done" : "");
-    const meta = done && elapsed ? ` · ${elapsed}s` : (done ? "" : "...");
-    el.innerHTML = `
-        <div class="tool-step-head">
-            <span class="tool-dot"></span>
-            <span class="tool-step-title">${escapeHtml(label)}${escapeHtml(meta)}</span>
-            <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                <polyline points="9 18 15 12 9 6"/>
-            </svg>
-        </div>
-        <div class="tool-step-body"></div>
-    `;
-    el.querySelector(".tool-step-head").addEventListener("click", () => el.classList.toggle("open"));
-    return el;
 }
 
 function scrollToBottom() {
@@ -303,7 +255,6 @@ function setGeneratingState(active) {
         stopIcon.classList.add("hidden");
         sendIcon.classList.remove("hidden");
         sendBtn.disabled = !promptInput.value.trim();
-        setTimeout(() => { speedReadout.textContent = ""; }, 2500);
     }
 }
 
@@ -330,24 +281,21 @@ async function sendMessage() {
     appendUserDom(text);
 
     const els = createAssistantDom();
+    els.thoughtWrap.classList.remove("hidden");
+    els.thoughtWrap.classList.add("working");
+    els.thoughtLabel.textContent = "Düşünüyor...";
     scrollToBottom();
+
     setGeneratingState(true);
     abortController = new AbortController();
 
     const apiMessages = conv.turns.map(t => ({ role: t.role, content: t.content }));
-    if (!agentToolsEnabled) {
-        // Prepend lightweight chat-only hint so plan_tools skips external scans unless code/crypto needed
-        apiMessages[apiMessages.length - 1] = { role: "user", content: text };
-    }
 
     let fullThink = "";
     let fullAnswer = "";
-    let thinkStart = 0;
+    const turnStart = performance.now();
+    let thinkStart = turnStart;
     let thinkSecs = 0;
-    let genStart = performance.now();
-    let tokCount = 0;
-    const savedTools = [];
-    const liveToolMap = {};
 
     try {
         const resp = await fetch("/api/agent/stream", {
@@ -356,9 +304,9 @@ async function sendMessage() {
             signal: abortController.signal,
             body: JSON.stringify({
                 messages: apiMessages,
-                temperature: parseFloat(tempInput.value) || 0.2,
-                top_p: parseFloat(topPInput.value) || 0.9,
-                num_predict: parseInt(maxTokInput.value, 10) || 4096,
+                temperature: 0.2,
+                top_p: 0.88,
+                num_predict: 4096,
             }),
         });
 
@@ -381,63 +329,44 @@ async function sendMessage() {
                 try { ev = JSON.parse(line); } catch { continue; }
 
                 if (ev.type === "tool_start") {
-                    els.toolsList.classList.remove("hidden");
-                    const label = ev.label || ev.tool || "Tool";
-                    const stepEl = createToolStepDom(label, false);
-                    stepEl.querySelector(".tool-step-body").textContent = JSON.stringify(ev.args || {}, null, 2);
-                    els.toolsList.appendChild(stepEl);
-                    liveToolMap[ev.id ?? ev.tool] = { el: stepEl, label };
-                    scrollToBottom();
+                    els.thoughtLabel.textContent = `${ev.label || "Kontrol ediliyor"}...`;
                 } else if (ev.type === "tool_result") {
-                    const entry = liveToolMap[ev.id ?? ev.tool];
-                    if (entry) {
-                        entry.el.classList.add("done");
-                        entry.el.querySelector(".tool-step-title").textContent = `${entry.label} · ${ev.elapsed_s ?? 0}s`;
-                        const r = ev.result || {};
-                        const outTxt = r.stdout
-                            ? `${r.code ? r.code + "\n\n---\n" : ""}${r.stdout}${r.stderr ? "\n" + r.stderr : ""}`
-                            : JSON.stringify(r, null, 2);
-                        entry.el.querySelector(".tool-step-body").textContent = outTxt;
-                        savedTools.push({ label: entry.label, elapsed: ev.elapsed_s ?? 0, output: outTxt });
-                    }
+                    els.thoughtLabel.textContent = "Yanıt hazırlanıyor...";
                 } else if (ev.type === "think" || ev.type === "thinking") {
                     if (!fullThink) {
                         thinkStart = performance.now();
-                        genStart = thinkStart;
-                        els.thoughtWrap.classList.remove("hidden");
-                        els.thoughtWrap.classList.add("open", "streaming");
+                        els.thoughtWrap.dataset.hasThink = "1";
                     }
                     fullThink += ev.content || "";
-                    tokCount++;
-                    const dt = (performance.now() - genStart) / 1000;
-                    if (dt > 0.35) speedReadout.textContent = `${(tokCount / dt).toFixed(1)} tok/s`;
-                    els.thoughtLabel.textContent = `Thinking...`;
+                    els.thoughtLabel.textContent = "Düşünüyor...";
                     els.thoughtBody.textContent = fullThink.trim();
-                    els.thoughtBody.scrollTop = els.thoughtBody.scrollHeight;
-                    scrollToBottom();
                 } else if (ev.type === "token") {
-                    if (fullThink && !thinkSecs) {
-                        thinkSecs = Math.max(1, Math.round((performance.now() - thinkStart) / 1000));
-                        els.thoughtWrap.classList.remove("streaming", "open");
-                        els.thoughtLabel.textContent = `Thought for ${thinkSecs}s`;
+                    if (!thinkSecs) {
+                        thinkSecs = Math.max(1, Math.round((performance.now() - turnStart) / 1000));
+                        els.thoughtWrap.classList.remove("working", "open");
+                        if (fullThink.trim()) {
+                            els.thoughtLabel.textContent = `${thinkSecs} sn düşünüldü`;
+                        } else {
+                            els.thoughtWrap.classList.add("hidden");
+                        }
                     }
                     fullAnswer += ev.content || "";
-                    tokCount++;
-                    const dt = (performance.now() - genStart) / 1000;
-                    if (dt > 0.35) speedReadout.textContent = `${(tokCount / dt).toFixed(1)} tok/s`;
                     els.prose.innerHTML = renderMarkdown(fullAnswer);
                     bindCopyButtons(els.prose);
                     scrollToBottom();
                 } else if (ev.type === "error") {
+                    els.thoughtWrap.classList.add("hidden");
                     els.prose.innerHTML = `<p style="color:#f87171">${escapeHtml(ev.message || "Bir hata oluştu.")}</p>`;
                 }
             }
         }
 
-        if (fullThink && !thinkSecs) {
-            thinkSecs = Math.max(1, Math.round((performance.now() - thinkStart) / 1000));
-            els.thoughtWrap.classList.remove("streaming");
-            els.thoughtLabel.textContent = `Thought for ${thinkSecs}s`;
+        els.thoughtWrap.classList.remove("working");
+        if (fullThink.trim()) {
+            if (!thinkSecs) thinkSecs = Math.max(1, Math.round((performance.now() - turnStart) / 1000));
+            els.thoughtLabel.textContent = `${thinkSecs} sn düşünüldü`;
+        } else {
+            els.thoughtWrap.classList.add("hidden");
         }
 
         conv.turns.push({
@@ -445,26 +374,30 @@ async function sendMessage() {
             content: fullAnswer,
             think: fullThink.trim(),
             thinkSeconds: thinkSecs,
-            tools: savedTools,
         });
         conv.updatedAt = Date.now();
         saveConversations();
     } catch (err) {
+        els.thoughtWrap.classList.remove("working");
+        if (!fullThink.trim()) els.thoughtWrap.classList.add("hidden");
         if (err.name === "AbortError") {
             if (fullAnswer || fullThink) {
-                conv.turns.push({ role: "assistant", content: fullAnswer || "[Durduruldu]", think: fullThink.trim(), thinkSeconds: thinkSecs, tools: savedTools });
+                conv.turns.push({
+                    role: "assistant",
+                    content: fullAnswer || "Yanıt durduruldu.",
+                    think: fullThink.trim(),
+                    thinkSeconds: thinkSecs,
+                });
                 saveConversations();
             }
         } else {
-            els.prose.innerHTML = `<p style="color:#f87171">Bağlantı hatası: ${escapeHtml(err.message)}</p>`;
+            els.prose.innerHTML = `<p style="color:#f87171">Bağlantı kurulamadı. Lütfen sayfayı yenileyip tekrar deneyin.</p>`;
         }
     } finally {
-        els.thoughtWrap.classList.remove("streaming");
         setGeneratingState(false);
     }
 }
 
-// Event Listeners
 collapseSidebarBtn.addEventListener("click", () => {
     sidebar.classList.add("collapsed");
     openSidebarBtn.classList.remove("hidden");
@@ -479,7 +412,7 @@ newChatBtn.addEventListener("click", () => createNewConversation(true));
 
 promptInput.addEventListener("input", () => {
     promptInput.style.height = "auto";
-    promptInput.style.height = Math.min(promptInput.scrollHeight, 200) + "px";
+    promptInput.style.height = Math.min(promptInput.scrollHeight, 180) + "px";
     if (!isGenerating) sendBtn.disabled = !promptInput.value.trim();
 });
 
@@ -492,22 +425,6 @@ promptInput.addEventListener("keydown", (e) => {
 
 sendBtn.addEventListener("click", sendMessage);
 
-modeToggleBtn.addEventListener("click", () => {
-    agentToolsEnabled = !agentToolsEnabled;
-    modeLabel.textContent = agentToolsEnabled ? "Agent" : "Chat";
-    modeDot.classList.toggle("chat-only", !agentToolsEnabled);
-});
-
-insertCodeBtn.addEventListener("click", () => {
-    const start = promptInput.selectionStart || promptInput.value.length;
-    const snippet = (promptInput.value ? "\n" : "") + "```\n\n```";
-    promptInput.value = promptInput.value.slice(0, start) + snippet + promptInput.value.slice(start);
-    promptInput.focus();
-    const cursor = start + snippet.length - 4;
-    promptInput.setSelectionRange(cursor, cursor);
-    promptInput.dispatchEvent(new Event("input"));
-});
-
 document.querySelectorAll(".suggestion-chip").forEach(chip => {
     chip.addEventListener("click", () => {
         if (isGenerating) return;
@@ -517,26 +434,4 @@ document.querySelectorAll(".suggestion-chip").forEach(chip => {
     });
 });
 
-exportBtn.addEventListener("click", () => {
-    const conv = getActiveConv();
-    if (!conv || !conv.turns.length) return;
-    const md = conv.turns.map(t => `### ${t.role === "user" ? "User" : "Nur v0.1"}\n\n${t.content}\n`).join("\n---\n\n");
-    const blob = new Blob([md], { type: "text/markdown;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${conv.title.replace(/[^a-z0-9_-]+/gi, "_").toLowerCase() || "nur_chat"}.md`;
-    a.click();
-    URL.revokeObjectURL(url);
-});
-
-settingsBtn.addEventListener("click", () => settingsModal.classList.remove("hidden"));
-closeSettingsBtn.addEventListener("click", () => settingsModal.classList.add("hidden"));
-settingsModal.addEventListener("click", (e) => { if (e.target === settingsModal) settingsModal.classList.add("hidden"); });
-
-tempInput.addEventListener("input", () => { tempVal.textContent = tempInput.value; });
-topPInput.addEventListener("input", () => { topPVal.textContent = topPInput.value; });
-maxTokInput.addEventListener("input", () => { maxTokVal.textContent = maxTokInput.value; });
-
-// Also strip noisy emoji telemetry headers from backend if any
 loadConversations();

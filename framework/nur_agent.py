@@ -78,22 +78,22 @@ SYNTHESIS_SYSTEM_PROMPT = (
     "Eğer `python_exec` çıktısı şifreli dizinin geçerli VM opcode'larına veya ASCII karakterlerine çözülmediğini (matematiksel çelişki / UNSAT) kanıtlıyorsa, "
     "sahte flag uydurmak yerine hangi baytta neden çelişki oluştuğunu matematiksel kanıtıyla açıkla!\n"
     "3. Kullanıcı önceki cevaba ait bir değerlendirme/eleştiri metni paylaşırsa, eleştiriyi özetleme; orijinal soruyu tüm hataları gidererek ve ağ protokolü/ABI yapılarını bozmadan baştan sona eksiksiz çöz!\n"
-    "4. Açıklamalarını akıcı, net ve eksiksiz Türkçe ile sun."
+    "4. Açıklamalarını her zaman akıcı, sade ve herkesin kolayca anlayabileceği Türkçe ile sun. Kullanıcı bir web sitesi incelemesi veya genel güvenlik sorusu sorduğunda kafa karıştırıcı ham JSON/telemetri terimleri kullanma; doğrudan (1) Genel Durum Özeti, (2) Tespit Edilen Eksikler (ne işe yaradığını sade dille açıklayarak) ve (3) Nasıl Düzeltilir? adımlarıyla net ve düzenli anlat."
 )
 
 
 TOOL_LABELS = {
-    "sast_code_audit": ("🔬", "Statik Kod Güvenlik Analizi (SAST) & Resmi MITRE CWE Doğrulama"),
-    "cmd_exec": ("💻", "Dahili CMD Terminali (cmd.exe)"),
-    "python_exec": ("🐍", "Otonom Python Kod Yürütücü"),
-    "web_search": ("🌐", "İnternet Araması (DuckDuckGo)"),
-    "cve_lookup": ("🛡️", "Canlı CVE Veritabanı Sorgusu (Google OSV)"),
-    "chrome_open": ("🌍", "Google Chrome Masaüstü Başlatıcı & Denetçi"),
-    "chrome_inspect": ("🔎", "Chrome Headless DOM & Güvenlik Başlığı Denetimi"),
-    "web_security_audit": ("🛡️", "5-Katmanlı Canlı Web Güvenlik Taraması (TLS + V8 DOM + SRI + DNS)"),
-    "nmap_scan": ("📡", "Nmap 7.92 Port & Servis Tarayıcı"),
-    "wireshark_capture": ("🦈", "Wireshark 4.6 / TShark PCAP Paket Analizi"),
-    "network_diag": ("⚡", "PowerShell Ağ Tanılama"),
+    "sast_code_audit": ("", "Kod inceleniyor"),
+    "cmd_exec": ("", "Sistem komutu çalıştırılıyor"),
+    "python_exec": ("", "Hesaplama doğrulanıyor"),
+    "web_search": ("", "Web üzerinde araştırılıyor"),
+    "cve_lookup": ("", "Güvenlik kayıtları kontrol ediliyor"),
+    "chrome_open": ("", "Web sitesi açılıyor ve kontrol ediliyor"),
+    "chrome_inspect": ("", "Web sayfası kontrol ediliyor"),
+    "web_security_audit": ("", "Web sitesi güvenlik kontrolü yapılıyor"),
+    "nmap_scan": ("", "Açık bağlantı noktaları kontrol ediliyor"),
+    "wireshark_capture": ("", "Ağ trafiği kontrol ediliyor"),
+    "network_diag": ("", "Bağlantı durumu kontrol ediliyor"),
 }
 
 
@@ -583,7 +583,7 @@ class NurAutonomousAgent:
         solver_context = f"{prior_user_text}\n\n[KULLANICI DÜZELTME NOTU]:\n{user_msg}" if (is_critique and prior_user_text) else user_msg
 
         async with aiohttp.ClientSession(timeout=aiohttp.ClientTimeout(total=360)) as session:
-            yield {"type": "status", "message": "Nur (14B Reasoning) görev planlaması yapıyor..."}
+            yield {"type": "status", "message": "Hazırlanıyor..."}
             planned_tools = await self.plan_tools(
                 session, user_msg, is_followup=is_followup, full_context_text=solver_context
             )
@@ -592,14 +592,12 @@ class NurAutonomousAgent:
             for idx, t in enumerate(planned_tools):
                 tname = t["name"]
                 targs = t.get("args", {})
-                icon, label = TOOL_LABELS.get(tname, ("🛠️", tname))
+                icon, label = TOOL_LABELS.get(tname, ("", "Kontrol ediliyor"))
                 yield {
                     "type": "tool_start",
                     "id": idx,
                     "tool": tname,
-                    "icon": icon,
                     "label": label,
-                    "args": targs,
                 }
 
                 t0 = time.perf_counter()
@@ -610,11 +608,8 @@ class NurAutonomousAgent:
                     "type": "tool_result",
                     "id": idx,
                     "tool": tname,
-                    "icon": icon,
                     "label": label,
-                    "args": targs,
                     "elapsed_s": dt,
-                    "result": res,
                 }
                 tool_observations.append({
                     "tool": tname,
@@ -637,15 +632,29 @@ class NurAutonomousAgent:
 
             telemetry_prefix = ""
             if tool_observations:
-                obs_json = json.dumps(tool_observations, ensure_ascii=False, indent=2)[:7000]
-                augmented_last = (
-                    f"{user_msg}{critique_note}\n\n"
-                    f"--- [GERÇEK PYTHON KOD YÜRÜTÜCÜ / SİSTEM ARAÇ ÇIKTILARI (KESİN MATEMATİKSEL GERÇEK)] ---\n"
-                    f"{obs_json}\n"
-                    f"--- [ÇIKTI SONU] ---\n\n"
-                    f"Yukarıdaki gerçek hesaplama çıktısını ve kullanıcının tüm sorularını düşünme aşamasında doğruladıktan sonra "
-                    f"asla sahte flag uydurmadan, eksiksiz ve %100 akıcı Türkçe ile yanıtla."
-                )
+                is_web_check = all(o["tool"] in ("web_security_audit", "chrome_open", "chrome_inspect") for o in tool_observations)
+                obs_json = json.dumps(tool_observations, ensure_ascii=False, indent=2)[:5500]
+                if is_web_check:
+                    augmented_last = (
+                        f"{user_msg}\n\n"
+                        f"[SİTE KONTROL VERİLERİ]:\n{obs_json}\n\n"
+                        f"Yukarıdaki gerçek site kontrol verilerine dayanarak, teknik bilmeyen bir kullanıcının bile hiç kafası karışmadan "
+                        f"kolayca anlayabileceği sade, net ve düzgün Türkçe ile yanıt ver. "
+                        f"Asla ham JSON, '5-katmanlı tarama', 'telemetri' veya karmaşık kısaltma yığınları yazma. "
+                        f"Yanıtını şu 3 sade başlıkla sun:\n"
+                        f"1. **Genel Güvenlik Özeti** (Sitenin SSL/HTTPS bağlantısı güvenli mi, genel durumu nasıl?)\n"
+                        f"2. **Tespit Edilen Eksikler** (Eksik olan güvenlik ayarlarını ne işe yaradığını 1'er cümlelik sade Türkçe ile açıklayarak maddeler halinde yaz)\n"
+                        f"3. **Nasıl Düzeltilir?** (Site sahibinin veya yazılımcının ekleyebileceği net çözüm adımları)"
+                    )
+                else:
+                    augmented_last = (
+                        f"{user_msg}{critique_note}\n\n"
+                        f"--- [GERÇEK ARAÇ & HESAPLAMA ÇIKTILARI] ---\n"
+                        f"{obs_json}\n"
+                        f"--- [ÇIKTI SONU] ---\n\n"
+                        f"Yukarıdaki gerçek çıktıyı ve kullanıcının tüm sorularını düşünme aşamasında doğruladıktan sonra "
+                        f"asla sahte veri uydurmadan, anlaşılır ve akıcı Türkçe ile yanıtla."
+                    )
                 clean_history[-1] = {"role": "user", "content": augmented_last}
             elif critique_note:
                 clean_history[-1] = {"role": "user", "content": user_msg + critique_note}
@@ -658,12 +667,12 @@ class NurAutonomousAgent:
                 "think": True,
                 "stream": True,
                 "options": {
-                    "temperature": max(min(temperature, 0.7), 0.4),
-                    "top_p": 0.95,
+                    "temperature": min(max(temperature, 0.1), 0.3),
+                    "top_p": 0.88,
                     "top_k": 20,
                     "num_ctx": CTX_SIZE,
-                    "num_predict": max(num_predict, 5120),
-                    "repeat_penalty": 1.04,
+                    "num_predict": max(num_predict, 4096),
+                    "repeat_penalty": 1.02,
                 },
             }
 
@@ -707,6 +716,9 @@ class NurAutonomousAgent:
                             continue
 
                     if tok:
+                        tok = re.sub(r"[\u3400-\u9fff\uf900-\ufaff]+", "", tok)
+                        if not tok:
+                            continue
                         if telemetry_prefix and not telemetry_emitted:
                             yield {"type": "token", "content": telemetry_prefix}
                             telemetry_emitted = True
